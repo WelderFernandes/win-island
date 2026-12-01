@@ -10,6 +10,10 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Checksums dos instaladores:** cada release passa a publicar `SHA256SUMS.txt` com os hashes SHA-256 dos instaladores `.msi` e `.exe`.
 - **Governança do projeto:** licença Apache 2.0 (`LICENSE`), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md`, templates de issue e de Pull Request e badges no README.
 - **Testes automatizados:** Vitest para a geometria do notch (`npm test`) e testes unitários em Rust para a área sensível ao cursor, a conversão para px lógicos, a centralização com escala e a capa do álbum (`cargo test`).
+- **Progresso real da música:** o player expandido mostra tempo decorrido e total da faixa, lidos da linha do tempo do GSMTC (com a posição projetada enquanto toca), e clicar na barra avança ou volta a faixa.
+- **Abrir o player de origem:** clicar na capa do player expandido traz para a frente o app que está tocando (apps da Store são ativados pelo Windows; apps desktop são achados pelo processo e pelo título da faixa na janela).
+- **Controle de volume:** botão de mudo e slider do volume do sistema no player expandido.
+- **Ícone na bandeja:** menu com "Iniciar com o Windows" (liga/desliga o início automático no login) e "Sair".
 
 ### Changed
 - **Notch no lugar da pílula:** forma desenhada em SVG com "orelhas" côncavas que se fundem à borda da tela; raio e orelhas crescem com a altura.
@@ -20,6 +24,7 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Capas de álbuns:** a capa da faixa atual agora é lida do GSMTC e exibida no notch fechado e no player aberto. Ela fica em cache por faixa, para não reler a imagem a cada consulta, e imagens acima de 2 MB são ignoradas.
 - **Click-through de verdade:** o Rust acompanha o cursor e só aceita cliques sobre o notch; fora dele, a janela deixa os cliques passarem (antes `set_ignore_cursor_events` nunca era chamado).
 - **Escala do Windows (DPI):** a janela usa tamanho lógico e é centralizada no monitor principal, então o painel aberto não é mais cortado com escala acima de 100 %.
+- **`cargo test` no Windows:** o manifesto do app (comctl32 v6) agora também é embutido nos executáveis de teste, que antes podiam falhar ao abrir com `STATUS_ENTRYPOINT_NOT_FOUND`.
 - **Correção das notas da v0.1.0:** duas funcionalidades listadas na v0.1.0 não estavam de fato ativas naquela versão:
   - *Capas de Álbuns Reais (Artwork):* `get_media_info` sempre retorna `thumbnail_base64: None`, então a capa do álbum nunca é exibida.
   - *Click-through Inteligente:* o comando `set_ignore_cursor_events` existe, mas nunca é acionado, então a janela continua capturando cliques fora da pílula.
