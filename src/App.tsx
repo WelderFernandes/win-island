@@ -30,6 +30,11 @@ import { formatClock, formatDate, useClock } from "./clock";
 import { useAccent } from "./accent";
 import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
+import { normalizePages, type PageId } from "./pages";
+
+// Páginas já implementadas no notch (as outras aparecem quando ganharem uma tela).
+const PAGE_ICONS: Partial<Record<PageId, typeof Music>> = { music: Music };
+const PAGE_TITLES: Record<PageId, string> = { music: "Música", todo: "Tarefas", timer: "Pomodoro", water: "Água" };
 import {
   CLOSED_MEDIA,
   CLOSE_SPRING,
@@ -151,6 +156,10 @@ export default function App() {
   const titleRef = useRef<HTMLSpanElement>(null);
   const lyricRef = useRef<HTMLSpanElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
+  // página aberta no notch expandido; fora da música, a capa some do player
+  const [page, setPage] = useState<PageId>("music");
+  const pageRef = useRef<PageId>("music");
+  pageRef.current = page;
   const layRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const draw = useCallback(() => {
@@ -206,7 +215,8 @@ export default function App() {
       st.width = st.height = `${s.toFixed(2)}px`;
       st.borderRadius = `${lerp(6, 10, clamp(q)).toFixed(2)}px`;
       st.filter = bl > 0.05 ? `blur(${bl.toFixed(2)}px)` : "none";
-      const ho = media ? Math.max(show, c) : c;
+      let ho = media ? Math.max(show, c) : c;
+      if (pageRef.current !== "music") ho = Math.min(ho, 1 - c);
       st.opacity = ho.toFixed(3);
       st.visibility = ho > 0.001 ? "visible" : "hidden";
     }
@@ -218,6 +228,8 @@ export default function App() {
   useEffect(() => lw.on("change", draw), [lw, draw]);
   useEffect(() => lyw.on("change", draw), [lyw, draw]);
   useEffect(draw, [draw, mode]);
+  // trocar de página monta elementos novos (sem o estilo do draw): redesenha
+  useEffect(draw, [draw, page]);
 
   // ---- estágios: descanso → compacto (hover) → expandido (clique) -----------------------------
   const stageRef = useRef<Stage>("rest");
@@ -286,6 +298,12 @@ export default function App() {
   const onStageClick = () => {
     if (stageRef.current !== "rest") go("click");
   };
+
+  // páginas visíveis = configuradas e já implementadas; se a atual sumir, volta para a música
+  const pages = normalizePages(settings.pages).filter((id) => PAGE_ICONS[id]);
+  useEffect(() => {
+    if (!pages.includes(page)) setPage("music");
+  }, [pages, page]);
 
   const onClose = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -496,13 +514,54 @@ export default function App() {
           {cover}
         </div>
 
-        {/* aberto: cabeçalho e controles */}
+        {/* aberto: abas das páginas (à esquerda) e configurações/fechar (à direita) */}
+        <div className="lay topbar" ref={(el) => void (layRefs.current[4] = el)}>
+          <div className="tabs" role="tablist" aria-label="Páginas">
+            {pages.length > 1 &&
+              pages.map((id) => {
+                const Icon = PAGE_ICONS[id]!;
+                return (
+                  <button
+                    key={id}
+                    role="tab"
+                    aria-selected={page === id}
+                    className={page === id ? "ctrl-btn hdr-btn tab active" : "ctrl-btn hdr-btn tab"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPage(id);
+                    }}
+                    aria-label={PAGE_TITLES[id]}
+                    title={PAGE_TITLES[id]}
+                  >
+                    <Icon size={15} />
+                  </button>
+                );
+              })}
+          </div>
+          <div className="hdr-actions">
+            <button
+              className="ctrl-btn hdr-btn"
+              onClick={onOpenSettings}
+              aria-label="Configurações"
+              title="Configurações"
+            >
+              <SettingsIcon size={15} />
+            </button>
+            <button className="ctrl-btn hdr-btn" onClick={onClose} aria-label="Fechar" title="Fechar">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* aberto: cabeçalho e controles da música */}
         {settings.show_clock && (
           <div className="lay datebar" ref={(el) => void (layRefs.current[2] = el)}>
             {formatDate(now)} · {formatClock(now)}
           </div>
         )}
 
+        {page === "music" && (
+        <>
         <div className="lay hdr" ref={(el) => void (layRefs.current[0] = el)}>
           <div className="track">
             <span className="track-title">{mediaInfo.title}</span>
@@ -519,19 +578,6 @@ export default function App() {
               <span>{systemStatus.battery_percent}%</span>
             </div>
           )}
-          <div className="hdr-actions">
-            <button
-              className="ctrl-btn hdr-btn"
-              onClick={onOpenSettings}
-              aria-label="Configurações"
-              title="Configurações"
-            >
-              <SettingsIcon size={15} />
-            </button>
-            <button className="ctrl-btn hdr-btn" onClick={onClose} aria-label="Fechar" title="Fechar">
-              <X size={16} />
-            </button>
-          </div>
         </div>
 
         <div className="lay ctl" ref={(el) => void (layRefs.current[1] = el)}>
@@ -599,6 +645,8 @@ export default function App() {
             )}
           </div>
         </div>
+        </>
+        )}
       </div>
     </div>
   );
