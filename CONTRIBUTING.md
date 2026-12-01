@@ -12,9 +12,14 @@ Exemplos:
 
 ## 🏷️ Fluxo de Branches e Releases
 
-1. Desenvolvimento contínuo na branch `main` ou feature branches (`feature/nome-da-feature`).
+- **`main`**: contém apenas versões lançadas. Só recebe Pull Requests de release.
+- **`develop`**: branch de integração. É o alvo de todo o trabalho do dia a dia.
+- **Branches de trabalho**: criadas a partir de `develop` (`feat/...`, `fix/...`, `chore/...`, `docs/...`).
+
+1. Crie sua branch a partir de `develop` e abra o Pull Request contra **`develop`** (nunca contra `main`).
 2. Pull Requests devem ser validados pelo CI de lint/build (`.github/workflows/ci.yml`).
-3. Releases são marcadas exclusivamente por **Git Tags** (`vX.Y.Z`).
+3. Para lançar uma nova versão, abra um PR de release **`develop` → `main`** contendo o bump de versão (`package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`) e a seção `[Unreleased]` do `CHANGELOG.md` promovida a `[vX.Y.Z]`.
+4. Após o merge na `main`, a release é marcada exclusivamente por **Git Tag** (`vX.Y.Z`), que dispara o `release.yml`.
 
 ## ✅ Validação local (mesmos passos do CI)
 
