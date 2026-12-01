@@ -6,6 +6,10 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [v0.2.1] - 2026-12-01
+### Fixed
+- **Publicação da release:** o workflow criava a release já publicada e só depois enviava os instaladores. Com releases imutáveis no GitHub o envio era recusado, e a v0.2.0 foi publicada sem arquivos. Agora a release nasce como rascunho, recebe os instaladores e o `SHA256SUMS.txt` e só então é publicada. Os recursos da v0.2.0 chegam aos usuários nesta versão.
+
 ## [v0.2.0] - 2026-12-01
 ### Added
 - **CI de Pull Requests:** workflow `ci.yml` que roda `tsc --noEmit`, testes do frontend, `cargo fmt --check`, `cargo clippy -D warnings` e `cargo test` em `windows-latest`.
