@@ -9,7 +9,7 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Configurações:** nova janela, aberta pela engrenagem no player expandido ou pela bandeja ("Configurações…"), para ligar ou desligar o esconder em tela cheia, data e hora, letras, cores da capa e o início com o Windows. As preferências ficam em `settings.json` na pasta de configuração do app e valem na hora.
 - **Esconder em tela cheia:** o notch some durante jogos, vídeos e apresentações em tela cheia e volta sozinho, sem roubar o foco.
 - **Letras sincronizadas:** a linha atual da letra aparece no player, acompanhando a música. As letras vêm do [LRCLIB](https://lrclib.net); só título, artista e duração da faixa são enviados.
-- **Letra no notch (opcional):** com a opção "Letra no notch" ligada (desligada por padrão), o notch em descanso se alarga enquanto a música toca e mostra a linha atual da letra; no hover, a letra dá lugar ao título e à hora.
+- **Letra no notch (opcional):** com a opção "Letra no notch" ligada (desligada por padrão), o notch em descanso se alarga enquanto a música toca e mostra a linha atual da letra, com a largura acompanhando cada linha para não cortá-la (até a largura do player); no hover, a letra dá lugar ao título e à hora.
 - **Data e hora:** hora no notch compacto e data no topo do player.
 - **Cores da capa:** barra de progresso, equalizador, volume e um brilho suave no player usam a cor predominante da capa.
 

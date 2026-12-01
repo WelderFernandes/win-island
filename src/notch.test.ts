@@ -4,10 +4,12 @@ import {
   COMPACT_IDLE,
   COMPACT_MEDIA,
   LYRICS_REST,
+  LYRIC_MIN_W,
   CX,
   MINI,
   OPEN,
   hotRect,
+  lyricRestWidth,
   mediaMode,
   nextStage,
   notchPath,
@@ -198,19 +200,27 @@ describe("hotRect do entalhe", () => {
 
 describe("descanso com a letra no notch", () => {
   it("alarga o descanso só tocando e com uma linha da letra para mostrar", () => {
-    expect(restSize("playing", true)).toEqual(LYRICS_REST);
-    expect(restSize("playing", false)).toEqual(CLOSED_MEDIA);
-    expect(restSize("paused", true)).toEqual(MINI);
-    expect(restSize("idle", true)).toEqual(MINI);
+    expect(restSize("playing", 240)).toEqual({ w: 240, h: LYRICS_REST.h });
+    expect(restSize("playing", null)).toEqual(CLOSED_MEDIA);
+    expect(restSize("paused", 240)).toEqual(MINI);
+    expect(restSize("idle", 240)).toEqual(MINI);
   });
 
-  it("tem a mesma largura do compacto, para o hover só trocar o conteúdo", () => {
-    expect(LYRICS_REST.w).toBe(COMPACT_MEDIA.w);
+  it("a largura acompanha o texto da linha, com espaço para capa e equalizador", () => {
+    const curta = lyricRestWidth(100);
+    const longa = lyricRestWidth(300);
+    expect(longa - curta).toBe(200);
+    expect(curta).toBeGreaterThan(100 + 25); // texto + equalizador, no mínimo
   });
 
-  it("stageSize usa o descanso com letra e a área de hover acompanha", () => {
-    expect(stageSize("rest", "playing", true)).toEqual(LYRICS_REST);
-    expect(stageSize("compact", "playing", true)).toEqual(COMPACT_MEDIA);
-    expect(hotRect(false, stageSize("rest", "playing", true)).w).toBeGreaterThan(LYRICS_REST.w);
+  it("não fica menor que o mínimo nem maior que o player aberto", () => {
+    expect(lyricRestWidth(0)).toBe(LYRIC_MIN_W);
+    expect(lyricRestWidth(5000)).toBe(OPEN.w);
+  });
+
+  it("stageSize usa a largura da letra e a área de hover acompanha", () => {
+    expect(stageSize("rest", "playing", 260)).toEqual({ w: 260, h: LYRICS_REST.h });
+    expect(stageSize("compact", "playing", 260)).toEqual(COMPACT_MEDIA);
+    expect(hotRect(false, stageSize("rest", "playing", 260)).w).toBeGreaterThan(260);
   });
 });
