@@ -7,13 +7,19 @@ import {
   CLOSED_IDLE,
   CLOSED_MEDIA,
   CLOSE_SPRING,
+  COMPACT_IDLE,
+  COMPACT_MEDIA,
   HOVER_DELAY_MS,
   OPEN_SPRING,
   clamp,
   hotRect,
   lerp,
+  nextStage,
   notchPath,
   sizeAt,
+  stageSize,
+  type Stage,
+  type StageEvent,
 } from "./notch";
 import "./App.css";
 
@@ -55,21 +61,27 @@ export default function App() {
     has_battery: false,
   });
 
-  // o: progresso do notch (0 fechado → 1 aberto), movido por mola
+  // k: descanso → compacto (0 → 1); o: compacto → expandido (0 → 1). Ambos movidos por mola.
+  const k = useMotionValue(0);
   const o = useMotionValue(0);
-  const closedRef = useRef(CLOSED_IDLE);
-  closedRef.current = mediaInfo.has_media ? CLOSED_MEDIA : CLOSED_IDLE;
+  const hasMediaRef = useRef(false);
+  hasMediaRef.current = mediaInfo.has_media;
 
   const pathRef = useRef<SVGPathElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLSpanElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const layRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const draw = useCallback(() => {
     const v = o.get();
     const q = clamp(v, -0.1, 1.15);
-    const closed = closedRef.current;
+    const kv = clamp(k.get(), 0, 1.1);
+    const media = hasMediaRef.current;
+    const rest = media ? CLOSED_MEDIA : CLOSED_IDLE;
+    const compact = media ? COMPACT_MEDIA : COMPACT_IDLE;
+    const closed = { w: lerp(rest.w, compact.w, kv), h: lerp(rest.h, compact.h, kv) };
     const { w, h } = sizeAt(q, closed);
     const g = notchPath(w, h);
     pathRef.current?.setAttribute("d", g.d);
@@ -85,6 +97,8 @@ export default function App() {
       p.height = `${closed.h}px`;
       p.visibility = pa > 0.001 ? "visible" : "hidden";
     }
+    // título: só no compacto
+    if (titleRef.current) titleRef.current.style.opacity = clamp((kv - 0.4) / 0.6).toFixed(3);
 
     // conteúdo aberto: entra depois de 35% do caminho, com desfoque 7 → 0
     const c = clamp((v - 0.35) / 0.65);
@@ -106,62 +120,84 @@ export default function App() {
       st.width = st.height = `${s.toFixed(2)}px`;
       st.borderRadius = `${lerp(6, 10, clamp(q)).toFixed(2)}px`;
       st.filter = bl > 0.05 ? `blur(${bl.toFixed(2)}px)` : "none";
-      st.opacity = (closed === CLOSED_MEDIA ? 1 : c).toFixed(3);
+      st.opacity = (media ? 1 : c).toFixed(3);
     }
-  }, [o]);
+  }, [o, k]);
 
   useEffect(() => o.on("change", draw), [o, draw]);
+  useEffect(() => k.on("change", draw), [k, draw]);
   useEffect(draw, [draw, mediaInfo.has_media]);
 
-  // ---- hover → abrir / fechar ----------------------------------------------------------------
-  const hovered = useRef(false);
+  // ---- estágios: descanso → compacto (hover) → expandido (clique) -----------------------------
+  const stageRef = useRef<Stage>("rest");
   const openTimer = useRef<number | undefined>(undefined);
-  const anim = useRef<AnimationPlaybackControls | null>(null);
+  const animO = useRef<AnimationPlaybackControls | null>(null);
+  const animK = useRef<AnimationPlaybackControls | null>(null);
 
-  const sendHotRect = useCallback((open: boolean) => {
-    const rect = hotRect(open, closedRef.current);
-    if (IN_TAURI) invoke("set_hot_rect", { rect }).catch(console.error);
-    return rect;
-  }, []);
+  const stageHotRect = useCallback(
+    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, hasMediaRef.current)),
+    [],
+  );
 
-  const to = useCallback(
-    (target: 0 | 1) => {
-      anim.current?.stop();
+  const sendHotRect = useCallback(
+    (stage: Stage) => {
+      if (IN_TAURI) invoke("set_hot_rect", { rect: stageHotRect(stage) }).catch(console.error);
+    },
+    [stageHotRect],
+  );
+
+  const spring = useCallback(
+    (value: typeof o, ctrl: typeof animO, target: 0 | 1) => {
+      ctrl.current?.stop();
       if (REDUCED) {
-        o.jump(target);
+        value.jump(target);
         draw();
         return;
       }
-      const spring = target ? OPEN_SPRING : CLOSE_SPRING;
-      anim.current = animate(o, target, { type: "spring", ...spring, mass: 1, restDelta: 0.001, restSpeed: 0.01 });
+      const s = target ? OPEN_SPRING : CLOSE_SPRING;
+      ctrl.current = animate(value, target, { type: "spring", ...s, mass: 1, restDelta: 0.001, restSpeed: 0.01 });
     },
-    [o, draw],
+    [draw],
   );
 
-  const setHover = useCallback(
-    (on: boolean) => {
-      if (on === hovered.current) return;
-      hovered.current = on;
+  const go = useCallback(
+    (event: StageEvent) => {
+      const stage = nextStage(stageRef.current, event);
+      if (stage === stageRef.current) return;
+      stageRef.current = stage;
       window.clearTimeout(openTimer.current);
-      sendHotRect(on);
-      if (on) openTimer.current = window.setTimeout(() => to(1), HOVER_DELAY_MS);
-      else to(0);
+      sendHotRect(stage);
+      if (stage === "compact") {
+        openTimer.current = window.setTimeout(() => spring(k, animK, 1), HOVER_DELAY_MS);
+      } else if (stage === "expanded") {
+        spring(k, animK, 1);
+        spring(o, animO, 1);
+      } else {
+        spring(o, animO, 0);
+        spring(k, animK, 0);
+      }
     },
-    [sendHotRect, to],
+    [sendHotRect, spring, k, o],
   );
+
+  const setHover = useCallback((on: boolean) => go(on ? "enter" : "leave"), [go]);
+
+  const onStageClick = () => {
+    if (stageRef.current !== "rest") go("click");
+  };
 
   // No app: o Rust acompanha o cursor (a janela ignora o mouse fora do notch) e avisa por evento.
   // No navegador: a mesma regra, calculada aqui.
   useEffect(() => {
     if (IN_TAURI) {
-      sendHotRect(false);
+      sendHotRect(stageRef.current);
       const un = listen<boolean>("notch-hover", (e) => setHover(e.payload));
       return () => {
         un.then((f) => f());
       };
     }
     const onMove = (e: PointerEvent) => {
-      const r = hotRect(hovered.current, closedRef.current);
+      const r = stageHotRect(stageRef.current);
       const box = clipRef.current?.getBoundingClientRect();
       const x = e.clientX - (box?.left ?? 0);
       const y = e.clientY - (box?.top ?? 0);
@@ -174,11 +210,11 @@ export default function App() {
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
-  }, [sendHotRect, setHover]);
+  }, [sendHotRect, setHover, stageHotRect]);
 
-  // O tamanho fechado muda com a mídia: atualiza a área sensível.
+  // Os tamanhos mudam com a mídia: atualiza a área sensível do estágio atual.
   useEffect(() => {
-    if (!hovered.current) sendHotRect(false);
+    sendHotRect(stageRef.current);
   }, [mediaInfo.has_media, sendHotRect]);
 
   // ---- dados do Windows ----------------------------------------------------------------------
@@ -216,14 +252,17 @@ export default function App() {
   );
 
   return (
-    <div className="stage">
+    <div className="stage" onClick={onStageClick}>
       <svg className="shape" width="100%" height="100%" aria-hidden="true">
         <path ref={pathRef} />
       </svg>
 
       <div className="clip" ref={clipRef}>
-        {/* fechado: capa (no .hero) + equalizador */}
+        {/* descanso: capa (no .hero) + equalizador; compacto: + título */}
         <div className="pill" ref={pillRef}>
+          <span className="pill-title" ref={titleRef}>
+            {mediaInfo.has_media ? mediaInfo.title : "Nenhuma mídia"}
+          </span>
           {mediaInfo.has_media && (
             <div className="eq">
               {[0.4, 0.8, 0.5, 0.9, 0.3].map((hgt, i) => (
