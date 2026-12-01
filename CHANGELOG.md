@@ -5,6 +5,8 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e este projeto segue [Semantic Versioning (SemVer)](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
+
+## [v0.2.0] - 2026-12-01
 ### Added
 - **CI de Pull Requests:** workflow `ci.yml` que roda `tsc --noEmit`, testes do frontend, `cargo fmt --check`, `cargo clippy -D warnings` e `cargo test` em `windows-latest`.
 - **Checksums dos instaladores:** cada release passa a publicar `SHA256SUMS.txt` com os hashes SHA-256 dos instaladores `.msi` e `.exe`.
