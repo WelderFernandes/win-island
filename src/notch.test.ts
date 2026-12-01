@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  CLOSED_IDLE,
   CLOSED_MEDIA,
   COMPACT_IDLE,
   COMPACT_MEDIA,
   CX,
+  MINI,
   OPEN,
   hotRect,
+  mediaMode,
   nextStage,
   notchPath,
+  restShowsContent,
   sizeAt,
   stageSize,
 } from "./notch";
@@ -20,7 +22,7 @@ describe("sizeAt", () => {
   it("vai do tamanho fechado (q=0) ao aberto (q=1)", () => {
     expect(sizeAt(0, CLOSED_MEDIA)).toEqual(CLOSED_MEDIA);
     expect(sizeAt(1, CLOSED_MEDIA)).toEqual(OPEN);
-    expect(sizeAt(1, CLOSED_IDLE)).toEqual(OPEN);
+    expect(sizeAt(1, MINI)).toEqual(OPEN);
   });
 
   it("acompanha o overshoot da mola além de 1", () => {
@@ -31,7 +33,11 @@ describe("sizeAt", () => {
 
   it("nunca fica mais baixo que 30 px, nem no undershoot", () => {
     expect(sizeAt(-0.1, CLOSED_MEDIA).h).toBe(30);
-    expect(sizeAt(-0.1, CLOSED_IDLE).h).toBe(30);
+  });
+
+  it("o entalhe mínimo mantém a própria altura no undershoot", () => {
+    expect(sizeAt(0, MINI)).toEqual(MINI);
+    expect(sizeAt(-0.1, MINI).h).toBe(MINI.h);
   });
 });
 
@@ -112,24 +118,52 @@ describe("nextStage (descanso → compacto no hover → expandido no clique)", (
   });
 });
 
+describe("mediaMode", () => {
+  it("distingue tocando, pausado e sem mídia", () => {
+    expect(mediaMode(true, true)).toBe("playing");
+    expect(mediaMode(true, false)).toBe("paused");
+    expect(mediaMode(false, false)).toBe("idle");
+    expect(mediaMode(false, true)).toBe("idle");
+  });
+
+  it("só mostra capa e equalizador no descanso quando está tocando", () => {
+    expect(restShowsContent("playing")).toBe(true);
+    expect(restShowsContent("paused")).toBe(false);
+    expect(restShowsContent("idle")).toBe(false);
+  });
+});
+
+describe("MINI (entalhe de quando nada toca)", () => {
+  it("é bem menor que o descanso com mídia tocando", () => {
+    expect(MINI.w).toBeLessThan(CLOSED_MEDIA.w);
+    expect(MINI.h).toBeLessThanOrEqual(8);
+  });
+});
+
 describe("stageSize", () => {
-  it("cresce do descanso ao compacto e ao expandido", () => {
-    for (const media of [true, false]) {
-      const rest = stageSize("rest", media);
-      const compact = stageSize("compact", media);
-      const open = stageSize("expanded", media);
+  it("cresce do descanso ao compacto e ao expandido em qualquer modo", () => {
+    for (const mode of ["playing", "paused", "idle"] as const) {
+      const rest = stageSize("rest", mode);
+      const compact = stageSize("compact", mode);
+      const open = stageSize("expanded", mode);
       expect(compact.w).toBeGreaterThan(rest.w);
+      expect(compact.h).toBeGreaterThan(rest.h - 0.001);
       expect(open.w).toBeGreaterThan(compact.w);
       expect(open.h).toBeGreaterThan(compact.h);
     }
   });
 
-  it("usa os tamanhos de mídia só quando há mídia", () => {
-    expect(stageSize("rest", true)).toEqual(CLOSED_MEDIA);
-    expect(stageSize("rest", false)).toEqual(CLOSED_IDLE);
-    expect(stageSize("compact", true)).toEqual(COMPACT_MEDIA);
-    expect(stageSize("compact", false)).toEqual(COMPACT_IDLE);
-    expect(stageSize("expanded", true)).toEqual(OPEN);
+  it("recolhe para o entalhe mínimo quando pausado ou sem mídia", () => {
+    expect(stageSize("rest", "playing")).toEqual(CLOSED_MEDIA);
+    expect(stageSize("rest", "paused")).toEqual(MINI);
+    expect(stageSize("rest", "idle")).toEqual(MINI);
+  });
+
+  it("o compacto mostra a faixa sempre que há mídia, mesmo pausada", () => {
+    expect(stageSize("compact", "playing")).toEqual(COMPACT_MEDIA);
+    expect(stageSize("compact", "paused")).toEqual(COMPACT_MEDIA);
+    expect(stageSize("compact", "idle")).toEqual(COMPACT_IDLE);
+    expect(stageSize("expanded", "idle")).toEqual(OPEN);
   });
 });
 
@@ -148,5 +182,14 @@ describe("hotRect", () => {
     expect(open.w).toBeGreaterThan(OPEN.w);
     expect(open.h).toBeGreaterThan(OPEN.h);
     expect(open.x).toBeLessThan(closed.x);
+  });
+});
+
+describe("hotRect do entalhe", () => {
+  it("dá uma área de hover maior que o próprio entalhe", () => {
+    const r = hotRect(false, MINI);
+    expect(r.w).toBeGreaterThan(MINI.w);
+    expect(r.h).toBeGreaterThan(MINI.h);
+    expect(r.y).toBe(0);
   });
 });
