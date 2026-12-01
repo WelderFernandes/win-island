@@ -147,18 +147,46 @@ body,
   padding: 0 22px;
 }
 
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.time {
+  min-width: 34px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.time:last-child {
+  text-align: right;
+}
+
 .progress {
+  flex: 1;
   height: 4px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.15);
   overflow: hidden;
+  cursor: pointer;
+  /* área de clique maior que a barra visível */
+  background-clip: content-box;
+  padding: 6px 0;
+  height: 16px;
 }
 
 .progress div {
-  width: 45%;
-  height: 100%;
+  width: 0;
+  height: 4px;
   background: #fff;
   border-radius: 2px;
+}
+
+/* entre uma consulta e outra (1 s), a barra avança suave */
+.progress div.playing {
+  transition: width 1s linear;
 }
 
 .buttons {

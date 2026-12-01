@@ -1,4 +1,5 @@
 mod media_art;
+mod timeline;
 
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
@@ -6,13 +7,17 @@ use tauri::Manager;
 #[cfg(windows)]
 static ALBUM_ART: media_art::ArtCache = media_art::ArtCache::new();
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct MediaSessionInfo {
     pub title: String,
     pub artist: String,
     pub is_playing: bool,
     pub has_media: bool,
     pub thumbnail_base64: Option<String>,
+    /// Posição atual da faixa (ms), já projetada se estiver tocando.
+    pub position_ms: u64,
+    /// Duração da faixa (ms); 0 quando o player não informa.
+    pub duration_ms: u64,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -47,6 +52,9 @@ async fn get_media_info() -> Result<MediaSessionInfo, String> {
             {
                 let title = props.Title().map(|s| s.to_string()).unwrap_or_default();
                 let artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
+                let timeline = timeline::read(&current_session)
+                    .map(|raw| timeline::current(raw, timeline::now_ticks(), is_playing))
+                    .unwrap_or_default();
                 let thumbnail_base64 = ALBUM_ART
                     .get_or_load(&media_art::track_key(&title, &artist), || {
                         media_art::read_thumbnail(&props)
@@ -58,6 +66,8 @@ async fn get_media_info() -> Result<MediaSessionInfo, String> {
                     is_playing,
                     has_media: true,
                     thumbnail_base64,
+                    position_ms: timeline.position_ms,
+                    duration_ms: timeline.duration_ms,
                 });
             }
         }
@@ -68,6 +78,7 @@ async fn get_media_info() -> Result<MediaSessionInfo, String> {
             is_playing: false,
             has_media: false,
             thumbnail_base64: None,
+            ..Default::default()
         })
     })
     .await
@@ -83,6 +94,7 @@ async fn get_media_info() -> Result<MediaSessionInfo, String> {
         is_playing: false,
         has_media: false,
         thumbnail_base64: None,
+        ..Default::default()
     })
 }
 
@@ -199,6 +211,47 @@ async fn skip_previous() -> Result<bool, String> {
 #[cfg(not(windows))]
 #[tauri::command]
 async fn skip_previous() -> Result<bool, String> {
+    Ok(false)
+}
+
+/// Sessão de mídia atual da GSMTC, se houver.
+#[cfg(windows)]
+fn current_media_session()
+-> Option<windows::Media::Control::GlobalSystemMediaTransportControlsSession> {
+    use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
+    GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+        .ok()?
+        .get()
+        .ok()?
+        .GetCurrentSession()
+        .ok()
+}
+
+/// Pula para `position_ms` na faixa atual.
+#[cfg(windows)]
+#[tauri::command]
+async fn seek(position_ms: u64) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(session) = current_media_session() else {
+            return Ok(false);
+        };
+        let Some(raw) = timeline::read(&session) else {
+            return Ok(false);
+        };
+        let target = timeline::seek_target(raw, position_ms);
+        let accepted = session
+            .TryChangePlaybackPositionAsync(target)
+            .and_then(|op| op.get())
+            .unwrap_or(false);
+        Ok(accepted)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+async fn seek(_position_ms: u64) -> Result<bool, String> {
     Ok(false)
 }
 
@@ -350,7 +403,8 @@ pub fn run() {
             skip_next,
             skip_previous,
             set_ignore_cursor_events,
-            set_hot_rect
+            set_hot_rect,
+            seek
         ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
