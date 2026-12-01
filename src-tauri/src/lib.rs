@@ -1,6 +1,7 @@
 mod media_art;
 mod source_app;
 mod timeline;
+mod volume;
 
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
@@ -286,6 +287,52 @@ async fn open_source_app() -> Result<bool, String> {
     Ok(false)
 }
 
+/// Roda uma operação de volume numa thread de bloqueio (Core Audio é COM síncrono).
+#[cfg(windows)]
+async fn volume_op(
+    op: impl FnOnce() -> Option<volume::Volume> + Send + 'static,
+) -> Result<Option<volume::Volume>, String> {
+    tauri::async_runtime::spawn_blocking(op)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn get_volume() -> Result<Option<volume::Volume>, String> {
+    volume_op(volume::get).await
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn set_volume(level: f32) -> Result<Option<volume::Volume>, String> {
+    volume_op(move || volume::set_level(level)).await
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn set_muted(muted: bool) -> Result<Option<volume::Volume>, String> {
+    volume_op(move || volume::set_muted(muted)).await
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+async fn get_volume() -> Result<Option<volume::Volume>, String> {
+    Ok(None)
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+async fn set_volume(_level: f32) -> Result<Option<volume::Volume>, String> {
+    Ok(None)
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+async fn set_muted(_muted: bool) -> Result<Option<volume::Volume>, String> {
+    Ok(None)
+}
+
 #[tauri::command]
 fn set_ignore_cursor_events(app: tauri::AppHandle, ignore: bool) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
@@ -436,7 +483,10 @@ pub fn run() {
             set_ignore_cursor_events,
             set_hot_rect,
             seek,
-            open_source_app
+            open_source_app,
+            get_volume,
+            set_volume,
+            set_muted
         ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
