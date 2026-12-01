@@ -199,16 +199,22 @@ body,
 }
 
 /* fechar: canto superior direito do player, discreto até o hover */
-.close-btn {
+/* configurações e fechar: canto superior direito do player, discretos até o hover */
+.hdr-actions {
   align-self: flex-start;
+  display: flex;
+  gap: 2px;
   margin: 2px -8px 0 0;
+}
+
+.hdr-btn {
   width: 26px;
   height: 26px;
   border-radius: 13px;
   opacity: 0.55;
 }
 
-.close-btn:hover {
+.hdr-btn:hover {
   opacity: 1;
   background: rgba(255, 255, 255, 0.12);
 }
