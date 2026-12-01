@@ -9,7 +9,7 @@ export type Size = { w: number; h: number };
 
 export const OPEN: Size = { w: 520, h: 172 };
 // descanso: só capa + equalizador (ou um traço, sem mídia)
-export const CLOSED_MEDIA: Size = { w: 160, h: 34 };
+export const CLOSED_MEDIA: Size = { w: 80, h: 34 };
 export const CLOSED_IDLE: Size = { w: 150, h: 30 };
 // compacto (hover): ganha espaço para o título
 export const COMPACT_MEDIA: Size = { w: 300, h: 34 };
@@ -80,5 +80,10 @@ export function notchPath(w: number, h: number): Geo {
 export function hotRect(open: boolean, closed: { w: number; h: number }) {
   const s = open ? OPEN : closed;
   const pad = open ? 12 : 10;
-  return { x: CX - s.w / 2 - pad, y: 0, w: s.w + pad * 2, h: s.h + (open ? 10 : 6) };
+  return {
+    x: CX - s.w / 2 - pad,
+    y: 0,
+    w: s.w + pad * 2,
+    h: s.h + (open ? 10 : 6),
+  };
 }
