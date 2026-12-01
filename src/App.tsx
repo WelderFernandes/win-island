@@ -27,6 +27,7 @@ import {
 import { listen } from "@tauri-apps/api/event";
 import { formatClock, formatDate, useClock } from "./clock";
 import { useAccent } from "./accent";
+import { lineAt, useLivePosition, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import {
   CLOSED_MEDIA,
@@ -99,6 +100,12 @@ export default function App() {
   const settings = useSettings();
   const now = useClock(settings.show_clock);
   const accent = useAccent(mediaInfo.thumbnail_base64, settings.art_colors);
+  const lyrics = useLyrics(
+    mediaInfo.has_media ? mediaInfo.title : "",
+    mediaInfo.artist,
+    mediaInfo.duration_ms ?? 0,
+    settings.show_lyrics,
+  );
   const [systemStatus, setSystemStatus] = useState<SystemStatusInfo>({
     battery_percent: 100,
     is_charging: true,
@@ -185,6 +192,8 @@ export default function App() {
 
   // ---- estágios: descanso → compacto (hover) → expandido (clique) -----------------------------
   const stageRef = useRef<Stage>("rest");
+  // espelho do estágio como estado, para o que precisa redesenhar ao abrir (ex.: a letra)
+  const [stage, setStage] = useState<Stage>("rest");
   const openTimer = useRef<number | undefined>(undefined);
   const animO = useRef<AnimationPlaybackControls | null>(null);
   const animK = useRef<AnimationPlaybackControls | null>(null);
@@ -226,6 +235,7 @@ export default function App() {
       const stage = nextStage(stageRef.current, event);
       if (stage === stageRef.current) return;
       stageRef.current = stage;
+      setStage(stage);
       window.clearTimeout(openTimer.current);
       sendHotRect(stage);
       if (stage === "compact") {
@@ -371,6 +381,14 @@ export default function App() {
     if (IN_TAURI) invoke("seek", { positionMs }).catch(console.error);
   };
 
+  const livePosition = useLivePosition(
+    mediaInfo.position_ms ?? 0,
+    mediaInfo.is_playing,
+    stage === "expanded" && lyrics !== null,
+  );
+  const lyricIndex = lyrics ? lineAt(lyrics, livePosition) : -1;
+  const lyricLine = lyrics && lyricIndex >= 0 ? lyrics[lyricIndex].text : "";
+
   const cover = mediaInfo.thumbnail_base64 ? (
     <img src={mediaInfo.thumbnail_base64} alt="" />
   ) : (
@@ -424,6 +442,11 @@ export default function App() {
           <div className="track">
             <span className="track-title">{mediaInfo.title}</span>
             <span className="track-artist">{mediaInfo.artist}</span>
+            {lyricLine && (
+              <span className="track-lyric" key={lyricIndex}>
+                {lyricLine}
+              </span>
+            )}
           </div>
           {systemStatus.has_battery && (
             <div className="batt">
