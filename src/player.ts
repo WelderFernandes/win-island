@@ -21,3 +21,11 @@ export function seekPosition(x: number, width: number, durationMs: number): numb
   if (width <= 0 || durationMs <= 0) return null;
   return Math.round(clamp(x / width) * durationMs);
 }
+
+export type VolumeIcon = "muted" | "low" | "high";
+
+/** Ícone do volume: mudo (silenciado ou 0), baixo (até 50%) ou alto. */
+export function volumeIcon(level: number, muted: boolean): VolumeIcon {
+  if (muted || level <= 0) return "muted";
+  return level <= 0.5 ? "low" : "high";
+}

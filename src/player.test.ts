@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTime, progressFraction, seekPosition } from "./player";
+import { formatTime, progressFraction, seekPosition, volumeIcon } from "./player";
 
 describe("formatTime", () => {
   it("formata minutos e segundos com dois dígitos nos segundos", () => {
@@ -45,5 +45,18 @@ describe("seekPosition", () => {
   it("não pede posição quando a barra ou a faixa não têm tamanho", () => {
     expect(seekPosition(50, 0, 120_000)).toBeNull();
     expect(seekPosition(50, 200, 0)).toBeNull();
+  });
+});
+
+describe("volumeIcon", () => {
+  it("mostra mudo quando silenciado ou em zero", () => {
+    expect(volumeIcon(0.8, true)).toBe("muted");
+    expect(volumeIcon(0, false)).toBe("muted");
+  });
+
+  it("usa ícone baixo até a metade e alto acima", () => {
+    expect(volumeIcon(0.3, false)).toBe("low");
+    expect(volumeIcon(0.5, false)).toBe("low");
+    expect(volumeIcon(0.51, false)).toBe("high");
   });
 });

@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, type AnimationPlaybackControls } from "framer-motion";
-import { Play, Pause, SkipForward, SkipBack, Music, Battery, BatteryCharging } from "lucide-react";
+import {
+  Play,
+  Pause,
+  SkipForward,
+  SkipBack,
+  Music,
+  Battery,
+  BatteryCharging,
+  Volume1,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { formatTime, progressFraction, seekPosition } from "./player";
+import { formatTime, progressFraction, seekPosition, volumeIcon } from "./player";
 import { listen } from "@tauri-apps/api/event";
 import {
   CLOSED_IDLE,
@@ -40,6 +51,14 @@ interface SystemStatusInfo {
   has_battery: boolean;
 }
 
+interface VolumeInfo {
+  level: number; // 0..1
+  muted: boolean;
+}
+
+// Depois de mexer no volume, ignora a leitura periódica por um tempo para o slider não "pular".
+const VOLUME_HOLD_MS = 1500;
+
 const IN_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const REDUCED = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -65,6 +84,8 @@ export default function App() {
     is_charging: true,
     has_battery: false,
   });
+  const [volume, setVolume] = useState<VolumeInfo | null>(IN_TAURI ? null : { level: 0.6, muted: false });
+  const volumeTouchedAt = useRef(0);
 
   // k: descanso → compacto (0 → 1); o: compacto → expandido (0 → 1). Ambos movidos por mola.
   const k = useMotionValue(0);
@@ -229,6 +250,8 @@ export default function App() {
       try {
         setMediaInfo(await invoke<MediaSessionInfo>("get_media_info"));
         setSystemStatus(await invoke<SystemStatusInfo>("get_system_status"));
+        const vol = await invoke<VolumeInfo | null>("get_volume");
+        if (Date.now() - volumeTouchedAt.current > VOLUME_HOLD_MS) setVolume(vol);
       } catch (err) {
         console.error("Erro ao obter status do Windows:", err);
       }
@@ -249,6 +272,29 @@ export default function App() {
     }
   };
   const togglePlay = cmd("toggle_play_pause", () => setMediaInfo((p) => ({ ...p, is_playing: !p.is_playing })));
+
+  const onVolumeInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const level = Number(e.target.value) / 100;
+    volumeTouchedAt.current = Date.now();
+    setVolume({ level, muted: false });
+    if (IN_TAURI) invoke("set_volume", { level }).catch(console.error);
+  };
+
+  const toggleMute = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!volume) return;
+    volumeTouchedAt.current = Date.now();
+    const muted = !volume.muted;
+    setVolume({ ...volume, muted });
+    if (IN_TAURI) {
+      const v = await invoke<VolumeInfo | null>("set_muted", { muted }).catch(() => null);
+      if (v) setVolume(v);
+    }
+  };
+
+  const VolumeGlyph = { muted: VolumeX, low: Volume1, high: Volume2 }[
+    volumeIcon(volume?.level ?? 0, volume?.muted ?? false)
+  ];
 
   // No player expandido, a capa leva ao app que está tocando; nos outros estágios o clique só expande.
   const onCoverClick = (e: React.MouseEvent) => {
@@ -340,16 +386,44 @@ export default function App() {
           ) : (
             <div className="progress" />
           )}
-          <div className="buttons">
-            <button className="ctrl-btn" onClick={cmd("skip_previous")} aria-label="Anterior">
-              <SkipBack size={18} />
-            </button>
-            <button className="ctrl-btn" onClick={togglePlay} aria-label={mediaInfo.is_playing ? "Pausar" : "Reproduzir"}>
-              {mediaInfo.is_playing ? <Pause size={22} fill="white" /> : <Play size={22} fill="white" />}
-            </button>
-            <button className="ctrl-btn" onClick={cmd("skip_next")} aria-label="Próximo">
-              <SkipForward size={18} />
-            </button>
+          <div className="controls">
+            <span />
+            <div className="buttons">
+              <button className="ctrl-btn" onClick={cmd("skip_previous")} aria-label="Anterior">
+                <SkipBack size={18} />
+              </button>
+              <button
+                className="ctrl-btn"
+                onClick={togglePlay}
+                aria-label={mediaInfo.is_playing ? "Pausar" : "Reproduzir"}
+              >
+                {mediaInfo.is_playing ? <Pause size={22} fill="white" /> : <Play size={22} fill="white" />}
+              </button>
+              <button className="ctrl-btn" onClick={cmd("skip_next")} aria-label="Próximo">
+                <SkipForward size={18} />
+              </button>
+            </div>
+            {volume ? (
+              <div className="volume" onClick={(e) => e.stopPropagation()}>
+                <button
+                  className="ctrl-btn"
+                  onClick={toggleMute}
+                  aria-label={volume.muted ? "Ativar som" : "Silenciar"}
+                >
+                  <VolumeGlyph size={16} />
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={volume.muted ? 0 : Math.round(volume.level * 100)}
+                  onChange={onVolumeInput}
+                  aria-label="Volume"
+                />
+              </div>
+            ) : (
+              <span />
+            )}
           </div>
         </div>
       </div>
