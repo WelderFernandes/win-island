@@ -33,7 +33,7 @@ Inclua, se possível:
 Cada release publica um arquivo `SHA256SUMS.txt` com os hashes dos instaladores `.msi` e `.exe`. Para conferir um download no PowerShell:
 
 ```powershell
-Get-FileHash .\win-island_0.2.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\win-island_0.2.1_x64-setup.exe -Algorithm SHA256
 ```
 
 Compare o resultado (em minúsculas) com a linha correspondente em `SHA256SUMS.txt`.
