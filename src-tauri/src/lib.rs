@@ -1,4 +1,5 @@
 mod media_art;
+mod settings;
 mod source_app;
 mod timeline;
 mod tray;
@@ -470,6 +471,48 @@ fn setup_window_overlay(window: &tauri::WebviewWindow) {
     }
 }
 
+#[tauri::command]
+fn get_settings(state: tauri::State<settings::SettingsState>) -> settings::Settings {
+    state.get()
+}
+
+/// Aplica um patch parcial, salva no disco e avisa todas as janelas.
+#[tauri::command]
+fn update_settings(
+    app: tauri::AppHandle,
+    state: tauri::State<settings::SettingsState>,
+    patch: serde_json::Value,
+) -> Result<settings::Settings, String> {
+    use tauri::Emitter;
+    let updated = {
+        let mut current = state.current.lock().map_err(|e| e.to_string())?;
+        let updated = settings::merge(&current, &patch)?;
+        settings::save(&state.path, &updated).map_err(|e| e.to_string())?;
+        *current = updated.clone();
+        updated
+    };
+    let _ = app.emit(settings::CHANGED_EVENT, &updated);
+    Ok(updated)
+}
+
+/// Abre a janela de configurações (também acessível pela bandeja).
+/// Precisa ser `async`: criar janela num comando síncrono trava a thread principal no Windows.
+#[tauri::command]
+async fn open_settings(app: tauri::AppHandle) -> Result<(), String> {
+    settings::open_window(&app).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_autostart(app: tauri::AppHandle) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_autostart(app: tauri::AppHandle, enabled: bool) -> bool {
+    tray::set_autostart(&app, enabled)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -491,9 +534,18 @@ pub fn run() {
             open_source_app,
             get_volume,
             set_volume,
-            set_muted
+            set_muted,
+            get_settings,
+            update_settings,
+            get_autostart,
+            set_autostart,
+            open_settings
         ])
         .setup(|app| {
+            let config_dir = app.path().app_config_dir()?;
+            app.manage(settings::SettingsState::load_from(
+                config_dir.join(settings::FILE_NAME),
+            ));
             if let Some(window) = app.get_webview_window("main") {
                 #[cfg(windows)]
                 setup_window_overlay(&window);
