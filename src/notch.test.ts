@@ -55,6 +55,19 @@ describe("notchPath", () => {
   });
 });
 
+describe("CLOSED_MEDIA", () => {
+  // Fechado com mídia mostra só capa + equalizador (o título fica para o hover).
+  it("é compacto: no máximo 160 px de largura", () => {
+    expect(CLOSED_MEDIA.w).toBeLessThanOrEqual(160);
+  });
+
+  it("ainda cabe o equalizador ao lado da capa", () => {
+    const pillWidth = CLOSED_MEDIA.w - 44; // mesma conta do draw() em App.tsx
+    const eqWidth = 5 * 3 + 4 * 2.5; // 5 barras de 3 px com gap de 2.5 px
+    expect(pillWidth).toBeGreaterThanOrEqual(eqWidth);
+  });
+});
+
 describe("hotRect", () => {
   it("cobre o notch fechado com folga", () => {
     const r = hotRect(false, CLOSED_MEDIA);
