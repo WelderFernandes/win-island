@@ -210,39 +210,129 @@ fn set_ignore_cursor_events(app: tauri::AppHandle, ignore: bool) -> Result<(), S
     Ok(())
 }
 
+/// Área (px lógicos da janela) onde o cursor conta como "sobre o notch".
+/// O frontend atualiza: pequena quando fechado, do tamanho do painel quando aberto.
+#[derive(Debug, Deserialize, Clone, Copy, Default)]
+pub struct HotRect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl HotRect {
+    /// Bordas inclusivas: o cursor exatamente na borda ainda conta como dentro.
+    pub fn contains(&self, x: f64, y: f64) -> bool {
+        x >= self.x && x <= self.x + self.w && y >= self.y && y <= self.y + self.h
+    }
+}
+
+/// Converte a posição física do cursor na tela para px lógicos dentro da janela.
+pub fn cursor_to_window_logical(
+    cursor: (i32, i32),
+    window_pos: (i32, i32),
+    scale: f64,
+) -> (f64, f64) {
+    (
+        (cursor.0 - window_pos.0) as f64 / scale,
+        (cursor.1 - window_pos.1) as f64 / scale,
+    )
+}
+
+/// X físico que centraliza uma janela de largura lógica `win_w` num monitor.
+pub fn centered_x(monitor_x: i32, monitor_w: u32, scale: f64, win_w: f64) -> i32 {
+    monitor_x + ((monitor_w as f64 - win_w * scale) / 2.0).round() as i32
+}
+
+#[derive(Default)]
+struct HotState(std::sync::Mutex<HotRect>);
+
+#[tauri::command]
+fn set_hot_rect(state: tauri::State<HotState>, rect: HotRect) {
+    if let Ok(mut r) = state.0.lock() {
+        *r = rect;
+    }
+}
+
+/// Fora do notch a janela deixa os cliques passarem; como ela então não recebe eventos de mouse,
+/// o cursor é acompanhado aqui e o frontend é avisado com o evento "notch-hover".
+#[cfg(windows)]
+fn watch_cursor(app: tauri::AppHandle) {
+    use tauri::Emitter;
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+
+    std::thread::spawn(move || {
+        let mut inside = false;
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.set_ignore_cursor_events(true);
+        }
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(16));
+            let Some(window) = app.get_webview_window("main") else {
+                continue;
+            };
+            let mut p = POINT::default();
+            if unsafe { GetCursorPos(&mut p) }.is_err() {
+                continue;
+            }
+            let (Ok(pos), Ok(scale)) = (window.outer_position(), window.scale_factor()) else {
+                continue;
+            };
+            let (lx, ly) = cursor_to_window_logical((p.x, p.y), (pos.x, pos.y), scale);
+            let r = app
+                .state::<HotState>()
+                .0
+                .lock()
+                .map(|r| *r)
+                .unwrap_or_default();
+            let now = r.contains(lx, ly);
+            if now != inside {
+                inside = now;
+                let _ = window.set_ignore_cursor_events(!now);
+                let _ = window.emit("notch-hover", now);
+            }
+        }
+    });
+}
+
 #[cfg(windows)]
 fn setup_window_overlay(window: &tauri::WebviewWindow) {
+    use tauri::{LogicalSize, PhysicalPosition};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetSystemMetrics, HWND_TOPMOST, SM_CXSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW,
-        SetWindowPos, WS_EX_TOOLWINDOW,
+        GWL_EXSTYLE, GetWindowLongW, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        SWP_SHOWWINDOW, SetWindowLongW, SetWindowPos, WS_EX_TOOLWINDOW,
     };
+
+    // Tamanho em px lógicos (o frontend desenha numa área de 640 de largura) e centralizado
+    // no monitor principal em px físicos, para funcionar com qualquer escala do Windows.
+    const WIN_W: f64 = 640.0;
+    const WIN_H: f64 = 240.0;
+    let _ = window.set_size(LogicalSize::new(WIN_W, WIN_H));
+    if let Ok(Some(mon)) = window.primary_monitor() {
+        let x = centered_x(
+            mon.position().x,
+            mon.size().width,
+            mon.scale_factor(),
+            WIN_W,
+        );
+        let _ = window.set_position(PhysicalPosition::new(x, mon.position().y));
+    }
 
     if let Ok(hwnd_ptr) = window.hwnd() {
         let hwnd = HWND(hwnd_ptr.0 as _);
         unsafe {
-            let ex_style =
-                windows::Win32::UI::WindowsAndMessaging::GetWindowLongW(hwnd, GWL_EXSTYLE);
-            windows::Win32::UI::WindowsAndMessaging::SetWindowLongW(
-                hwnd,
-                GWL_EXSTYLE,
-                ex_style | WS_EX_TOOLWINDOW.0 as i32,
-            );
-
-            let screen_width = GetSystemMetrics(SM_CXSCREEN);
-            let win_width = 600;
-            let win_height = 280;
-            let pos_x = (screen_width - win_width) / 2;
-            let pos_y = 0; // Colado no topo exato da tela (sem espaçamento)
-
+            let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            SetWindowLongW(hwnd, GWL_EXSTYLE, ex_style | WS_EX_TOOLWINDOW.0 as i32);
             let _ = SetWindowPos(
                 hwnd,
                 HWND_TOPMOST,
-                pos_x,
-                pos_y,
-                win_width,
-                win_height,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
         }
     }
@@ -252,21 +342,72 @@ fn setup_window_overlay(window: &tauri::WebviewWindow) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .manage(HotState::default())
         .invoke_handler(tauri::generate_handler![
             get_media_info,
             get_system_status,
             toggle_play_pause,
             skip_next,
             skip_previous,
-            set_ignore_cursor_events
+            set_ignore_cursor_events,
+            set_hot_rect
         ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 #[cfg(windows)]
                 setup_window_overlay(&window);
             }
+            #[cfg(windows)]
+            watch_cursor(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const R: HotRect = HotRect {
+        x: 160.0,
+        y: 0.0,
+        w: 320.0,
+        h: 40.0,
+    };
+
+    #[test]
+    fn hot_rect_contains_inside_and_edges() {
+        assert!(R.contains(320.0, 20.0));
+        assert!(R.contains(160.0, 0.0));
+        assert!(R.contains(480.0, 40.0));
+    }
+
+    #[test]
+    fn hot_rect_rejects_outside() {
+        assert!(!R.contains(159.9, 20.0));
+        assert!(!R.contains(480.1, 20.0));
+        assert!(!R.contains(320.0, 40.1));
+        assert!(!HotRect::default().contains(1.0, 1.0));
+    }
+
+    #[test]
+    fn cursor_is_converted_to_logical_px() {
+        assert_eq!(
+            cursor_to_window_logical((1300, 30), (1000, 0), 1.0),
+            (300.0, 30.0)
+        );
+        assert_eq!(
+            cursor_to_window_logical((1450, 45), (1000, 0), 1.5),
+            (300.0, 30.0)
+        );
+    }
+
+    // Regressão: a janela era posicionada com 600 px físicos, o que a cortava com escala > 100 %.
+    #[test]
+    fn window_is_centered_using_scaled_width() {
+        assert_eq!(centered_x(0, 1920, 1.0, 640.0), 640);
+        assert_eq!(centered_x(0, 2880, 1.5, 640.0), 960);
+        assert_eq!(centered_x(-1920, 1920, 1.0, 640.0), -1280);
+    }
 }
