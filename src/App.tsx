@@ -8,6 +8,7 @@ import {
   Music,
   Battery,
   BatteryCharging,
+  X,
   Volume1,
   Volume2,
   VolumeX,
@@ -16,20 +17,23 @@ import { invoke } from "@tauri-apps/api/core";
 import { formatTime, progressFraction, seekPosition, volumeIcon } from "./player";
 import { listen } from "@tauri-apps/api/event";
 import {
-  CLOSED_IDLE,
   CLOSED_MEDIA,
   CLOSE_SPRING,
   COMPACT_IDLE,
   COMPACT_MEDIA,
   HOVER_DELAY_MS,
+  MINI,
   OPEN_SPRING,
   clamp,
   hotRect,
   lerp,
+  mediaMode,
   nextStage,
   notchPath,
+  restShowsContent,
   sizeAt,
   stageSize,
+  type MediaMode,
   type Stage,
   type StageEvent,
 } from "./notch";
@@ -87,11 +91,14 @@ export default function App() {
   const [volume, setVolume] = useState<VolumeInfo | null>(IN_TAURI ? null : { level: 0.6, muted: false });
   const volumeTouchedAt = useRef(0);
 
-  // k: descanso → compacto (0 → 1); o: compacto → expandido (0 → 1). Ambos movidos por mola.
+  // m: entalhe mínimo → descanso com capa (0 → 1), conforme a mídia toca ou não;
+  // k: descanso → compacto (0 → 1); o: compacto → expandido (0 → 1). Todos movidos por mola.
+  const mode: MediaMode = mediaMode(mediaInfo.has_media, mediaInfo.is_playing);
+  const m = useMotionValue(restShowsContent(mode) ? 1 : 0);
   const k = useMotionValue(0);
   const o = useMotionValue(0);
-  const hasMediaRef = useRef(false);
-  hasMediaRef.current = mediaInfo.has_media;
+  const modeRef = useRef<MediaMode>(mode);
+  modeRef.current = mode;
 
   const pathRef = useRef<SVGPathElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
@@ -104,10 +111,13 @@ export default function App() {
     const v = o.get();
     const q = clamp(v, -0.1, 1.15);
     const kv = clamp(k.get(), 0, 1.1);
-    const media = hasMediaRef.current;
-    const rest = media ? CLOSED_MEDIA : CLOSED_IDLE;
+    const mv = clamp(m.get(), 0, 1.1);
+    const media = modeRef.current !== "idle";
+    const rest = { w: lerp(MINI.w, CLOSED_MEDIA.w, mv), h: lerp(MINI.h, CLOSED_MEDIA.h, mv) };
     const compact = media ? COMPACT_MEDIA : COMPACT_IDLE;
     const closed = { w: lerp(rest.w, compact.w, kv), h: lerp(rest.h, compact.h, kv) };
+    // capa e equalizador: visíveis no descanso só tocando; no entalhe aparecem ao crescer no hover
+    const show = clamp(Math.max(mv, kv));
     const { w, h } = sizeAt(q, closed);
     const g = notchPath(w, h);
     pathRef.current?.setAttribute("d", g.d);
@@ -117,11 +127,11 @@ export default function App() {
     const pa = clamp(1 - v * 2.2);
     if (pillRef.current) {
       const p = pillRef.current.style;
-      p.opacity = (pa * pa).toFixed(3);
+      p.opacity = (pa * pa * show).toFixed(3);
       p.left = `${(g.x0 + 34).toFixed(2)}px`;
       p.width = `${Math.max(0, closed.w - 44).toFixed(2)}px`;
       p.height = `${closed.h}px`;
-      p.visibility = pa > 0.001 ? "visible" : "hidden";
+      p.visibility = pa * show > 0.001 ? "visible" : "hidden";
     }
     // título: só no compacto
     if (titleRef.current) titleRef.current.style.opacity = clamp((kv - 0.4) / 0.6).toFixed(3);
@@ -146,22 +156,26 @@ export default function App() {
       st.width = st.height = `${s.toFixed(2)}px`;
       st.borderRadius = `${lerp(6, 10, clamp(q)).toFixed(2)}px`;
       st.filter = bl > 0.05 ? `blur(${bl.toFixed(2)}px)` : "none";
-      st.opacity = (media ? 1 : c).toFixed(3);
+      const ho = media ? Math.max(show, c) : c;
+      st.opacity = ho.toFixed(3);
+      st.visibility = ho > 0.001 ? "visible" : "hidden";
     }
-  }, [o, k]);
+  }, [o, k, m]);
 
   useEffect(() => o.on("change", draw), [o, draw]);
   useEffect(() => k.on("change", draw), [k, draw]);
-  useEffect(draw, [draw, mediaInfo.has_media]);
+  useEffect(() => m.on("change", draw), [m, draw]);
+  useEffect(draw, [draw, mode]);
 
   // ---- estágios: descanso → compacto (hover) → expandido (clique) -----------------------------
   const stageRef = useRef<Stage>("rest");
   const openTimer = useRef<number | undefined>(undefined);
   const animO = useRef<AnimationPlaybackControls | null>(null);
   const animK = useRef<AnimationPlaybackControls | null>(null);
+  const animM = useRef<AnimationPlaybackControls | null>(null);
 
   const stageHotRect = useCallback(
-    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, hasMediaRef.current)),
+    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, modeRef.current)),
     [],
   );
 
@@ -212,6 +226,11 @@ export default function App() {
     if (stageRef.current !== "rest") go("click");
   };
 
+  const onClose = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    go("close");
+  };
+
   // No app: o Rust acompanha o cursor (a janela ignora o mouse fora do notch) e avisa por evento.
   // No navegador: a mesma regra, calculada aqui.
   useEffect(() => {
@@ -238,10 +257,12 @@ export default function App() {
     };
   }, [sendHotRect, setHover, stageHotRect]);
 
-  // Os tamanhos mudam com a mídia: atualiza a área sensível do estágio atual.
+  // Tocando ↔ pausado/sem mídia: o descanso cresce ou recolhe para o entalhe com mola,
+  // e a área sensível do estágio atual acompanha.
   useEffect(() => {
+    spring(m, animM, restShowsContent(mode) ? 1 : 0);
     sendHotRect(stageRef.current);
-  }, [mediaInfo.has_media, sendHotRect]);
+  }, [mode, m, spring, sendHotRect]);
 
   // ---- dados do Windows ----------------------------------------------------------------------
   useEffect(() => {
@@ -359,6 +380,9 @@ export default function App() {
               <span>{systemStatus.battery_percent}%</span>
             </div>
           )}
+          <button className="ctrl-btn close-btn" onClick={onClose} aria-label="Fechar" title="Fechar">
+            <X size={16} />
+          </button>
         </div>
 
         <div className="lay ctl" ref={(el) => void (layRefs.current[1] = el)}>

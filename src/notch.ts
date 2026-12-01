@@ -8,16 +8,33 @@ export const CX = WIN_W / 2;
 export type Size = { w: number; h: number };
 
 export const OPEN: Size = { w: 520, h: 172 };
-// descanso: só capa + equalizador (ou um traço, sem mídia)
+// descanso tocando: só capa + equalizador
 export const CLOSED_MEDIA: Size = { w: 80, h: 34 };
-export const CLOSED_IDLE: Size = { w: 150, h: 30 };
+// descanso pausado ou sem mídia: um entalhe mínimo, para não atrapalhar o uso do Windows
+export const MINI: Size = { w: 64, h: 6 };
 // compacto (hover): ganha espaço para o título
 export const COMPACT_MEDIA: Size = { w: 300, h: 34 };
 export const COMPACT_IDLE: Size = { w: 220, h: 34 };
 
-/** Os 3 estágios: descanso → compacto (hover) → expandido (clique). */
+/** Estado da mídia que define o descanso. */
+export type MediaMode = "playing" | "paused" | "idle";
+
+export function mediaMode(hasMedia: boolean, isPlaying: boolean): MediaMode {
+  if (!hasMedia) return "idle";
+  return isPlaying ? "playing" : "paused";
+}
+
+/** No descanso, capa e equalizador só aparecem com algo tocando; senão fica o entalhe. */
+export function restShowsContent(mode: MediaMode): boolean {
+  return mode === "playing";
+}
+
+/**
+ * Os 3 estágios: descanso → compacto (hover) → expandido (clique).
+ * O expandido fica aberto mesmo com o mouse fora; só fecha pelo botão de fechar.
+ */
 export type Stage = "rest" | "compact" | "expanded";
-export type StageEvent = "enter" | "leave" | "click";
+export type StageEvent = "enter" | "leave" | "click" | "close";
 
 export function nextStage(stage: Stage, event: StageEvent): Stage {
   switch (event) {
@@ -26,14 +43,16 @@ export function nextStage(stage: Stage, event: StageEvent): Stage {
     case "click":
       return "expanded";
     case "leave":
+      return stage === "expanded" ? "expanded" : "rest";
+    case "close":
       return "rest";
   }
 }
 
-export function stageSize(stage: Stage, hasMedia: boolean): Size {
+export function stageSize(stage: Stage, mode: MediaMode): Size {
   if (stage === "expanded") return OPEN;
-  if (stage === "compact") return hasMedia ? COMPACT_MEDIA : COMPACT_IDLE;
-  return hasMedia ? CLOSED_MEDIA : CLOSED_IDLE;
+  if (stage === "compact") return mode === "idle" ? COMPACT_IDLE : COMPACT_MEDIA;
+  return restShowsContent(mode) ? CLOSED_MEDIA : MINI;
 }
 
 // Molas (massa 1): abrir é um pouco mais solto que fechar.
@@ -56,7 +75,8 @@ export interface Geo {
 export function sizeAt(q: number, closed: { w: number; h: number }) {
   return {
     w: lerp(closed.w, OPEN.w, q),
-    h: Math.max(30, lerp(closed.h, OPEN.h, q)),
+    // no undershoot da mola não encolhe abaixo de 30 px (nem abaixo do próprio entalhe, se menor)
+    h: Math.max(Math.min(30, closed.h), lerp(closed.h, OPEN.h, q)),
   };
 }
 
