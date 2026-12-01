@@ -7,6 +7,7 @@ import {
   SkipBack,
   Music,
   ListTodo,
+  Timer,
   Battery,
   BatteryCharging,
   X,
@@ -32,11 +33,12 @@ import { useAccent } from "./accent";
 import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import { normalizePages, type PageId } from "./pages";
-import { useTodos } from "./productivity";
+import { usePomodoro, useTodos } from "./productivity";
 import TodoPage from "./pages/TodoPage";
+import TimerPage from "./pages/TimerPage";
 
 // Páginas já implementadas no notch (as outras aparecem quando ganharem uma tela).
-const PAGE_ICONS: Partial<Record<PageId, typeof Music>> = { music: Music, todo: ListTodo };
+const PAGE_ICONS: Partial<Record<PageId, typeof Music>> = { music: Music, todo: ListTodo, timer: Timer };
 const PAGE_TITLES: Record<PageId, string> = { music: "Música", todo: "Tarefas", timer: "Pomodoro", water: "Água" };
 import {
   CLOSED_MEDIA,
@@ -162,6 +164,10 @@ export default function App() {
   }, []);
   const notchWide = notchLyric || alert !== null;
   const todos = useTodos(notify);
+  const pomodoro = usePomodoro(
+    { focusMin: settings.pomodoro_focus_min, breakMin: settings.pomodoro_break_min },
+    notify,
+  );
   const lw = useMotionValue(notchWide ? 1 : 0);
   // largura do notch com letra, que acompanha a linha atual (animada com mola)
   const lyw = useMotionValue(LYRICS_REST.w);
@@ -677,6 +683,11 @@ export default function App() {
         {page === "todo" && (
           <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
             <TodoPage api={todos} />
+          </div>
+        )}
+        {page === "timer" && (
+          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
+            <TimerPage api={pomodoro} />
           </div>
         )}
       </div>
