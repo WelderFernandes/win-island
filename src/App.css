@@ -5,116 +5,115 @@
   user-select: none;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   width: 100%;
   height: 100%;
   background: transparent !important;
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: #ffffff;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: #fff;
 }
 
-.island-container {
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  width: 100%;
+/* A janela inteira é o palco; o notch é desenhado em coordenadas da janela (centro x = 320). */
+.stage {
+  position: relative;
+  width: 640px;
   height: 100%;
-  padding-top: 0px; /* Colado no topo exato da tela */
+  margin: 0 auto;
 }
 
-.island-pill {
-  background: rgba(10, 10, 12, 0.92);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-top: none; /* Emenda perfeitamente com a moldura superior */
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7), 0 0 1px rgba(255, 255, 255, 0.2) inset;
-  overflow: hidden;
-  display: flex;
-  cursor: pointer;
-  transform-origin: top center;
+.shape {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
 }
 
-/* Estágio 1: Bolha Minimalista (Hidden / Idle) */
-.island-bubble {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
+/* preto puro: o notch se funde com a borda superior da tela */
+.shape path {
+  fill: #000;
 }
 
-.bubble-glow {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: #22c55e;
-  box-shadow: 0 0 8px #22c55e;
+.clip {
+  position: absolute;
+  inset: 0;
 }
 
-/* Estágio 2: Compact Island (Hover) */
-.island-compact {
+/* ---- fechado ---- */
+.pill {
+  position: absolute;
+  top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
-  height: 100%;
-  padding: 0 14px;
-}
-
-.island-compact .left-icon {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: 10px;
+  font-size: 12.5px;
   font-weight: 500;
-  color: #ffffff;
+  white-space: nowrap;
 }
 
-.island-compact .right-visualizer {
+.pill-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.eq {
   display: flex;
   align-items: center;
-  gap: 3px;
-}
-
-.bar {
-  width: 3px;
-  border-radius: 2px;
-  background-color: #22c55e;
-}
-
-/* Estágio 3: Expanded Island (Click) */
-.island-expanded {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: 100%;
-  height: 100%;
-  padding: 16px 20px;
-}
-
-.expanded-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.album-cover {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  gap: 2.5px;
+  height: 16px;
   flex-shrink: 0;
 }
 
-.track-details {
+.eq i {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: #22c55e;
+}
+
+/* ---- capa compartilhada (pílula → player) ---- */
+.hero {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+}
+
+.hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---- aberto: posicionado a partir da borda esquerda do notch (translateX = x0) ---- */
+.lay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 520px;
+  visibility: hidden;
+}
+
+.hdr {
+  top: 40px;
+  padding: 0 22px 0 98px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.track {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  padding-top: 6px;
 }
 
 .track-title {
@@ -123,31 +122,53 @@ html, body, #root {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #ffffff;
 }
 
 .track-artist {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.62);
 }
 
-.expanded-controls {
+.batt {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 4px;
+  font-size: 12px;
+  opacity: 0.8;
+  padding-top: 6px;
+}
+
+.ctl {
+  top: 112px;
+  padding: 0 22px;
+}
+
+.progress {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.progress div {
+  width: 45%;
+  height: 100%;
+  background: #fff;
+  border-radius: 2px;
+}
+
+.buttons {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
   margin-top: 10px;
-}
-
-.playback-buttons {
-  display: flex;
-  align-items: center;
-  gap: 16px;
 }
 
 .ctrl-btn {
   background: none;
   border: none;
-  color: #ffffff;
+  color: #fff;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -157,25 +178,8 @@ html, body, #root {
 
 .ctrl-btn:hover {
   transform: scale(1.1);
-  opacity: 0.9;
 }
 
 .ctrl-btn:active {
   transform: scale(0.95);
-}
-
-.progress-container {
-  width: 100%;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 2px;
-  overflow: hidden;
-  margin-top: 12px;
-}
-
-.progress-bar {
-  height: 100%;
-  width: 45%;
-  background: #22c55e;
-  border-radius: 2px;
 }
