@@ -54,8 +54,38 @@ body,
   cursor: pointer;
 }
 
+/* área de texto do pill: título/hora (compacto) e, por cima, a letra (descanso com letra) */
+.pill-text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+/* letra no notch: linha atual, na cor da capa; opacidade controlada pelo draw() */
+.pill-lyric {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pill-lyric-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--accent, #fff);
+  animation: lyric-in 0.35s ease-out;
+}
+
 /* título + hora: aparecem só no compacto (opacidade controlada pelo draw()) */
 .pill-info {
+  width: 100%;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -184,7 +214,8 @@ body,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .track-lyric {
+  .track-lyric,
+  .pill-lyric-line {
     animation: none;
   }
 }

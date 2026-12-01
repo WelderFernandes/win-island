@@ -28,7 +28,7 @@ import {
 import { listen } from "@tauri-apps/api/event";
 import { formatClock, formatDate, useClock } from "./clock";
 import { useAccent } from "./accent";
-import { lineAt, useLivePosition, useLyrics } from "./lyrics";
+import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import {
   CLOSED_MEDIA,
@@ -36,6 +36,7 @@ import {
   COMPACT_IDLE,
   COMPACT_MEDIA,
   HOVER_DELAY_MS,
+  LYRICS_REST,
   MINI,
   OPEN_SPRING,
   clamp,
@@ -123,11 +124,17 @@ export default function App() {
   const o = useMotionValue(0);
   const modeRef = useRef<MediaMode>(mode);
   modeRef.current = mode;
+  // letra no notch: tocando e com letra encontrada, o descanso se alarga (lw: 0 → 1)
+  const notchLyric = settings.show_lyrics && settings.lyrics_in_notch && mode === "playing" && lyrics !== null;
+  const lw = useMotionValue(notchLyric ? 1 : 0);
+  const notchLyricRef = useRef(notchLyric);
+  notchLyricRef.current = notchLyric;
 
   const pathRef = useRef<SVGPathElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLSpanElement>(null);
+  const lyricRef = useRef<HTMLSpanElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const layRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -137,7 +144,9 @@ export default function App() {
     const kv = clamp(k.get(), 0, 1.1);
     const mv = clamp(m.get(), 0, 1.1);
     const media = modeRef.current !== "idle";
-    const rest = { w: lerp(MINI.w, CLOSED_MEDIA.w, mv), h: lerp(MINI.h, CLOSED_MEDIA.h, mv) };
+    const lwv = clamp(lw.get(), 0, 1.1);
+    const base = { w: lerp(MINI.w, CLOSED_MEDIA.w, mv), h: lerp(MINI.h, CLOSED_MEDIA.h, mv) };
+    const rest = { w: lerp(base.w, LYRICS_REST.w, lwv), h: lerp(base.h, LYRICS_REST.h, lwv) };
     const compact = media ? COMPACT_MEDIA : COMPACT_IDLE;
     const closed = { w: lerp(rest.w, compact.w, kv), h: lerp(rest.h, compact.h, kv) };
     // capa e equalizador: visíveis no descanso só tocando; no entalhe aparecem ao crescer no hover
@@ -159,6 +168,8 @@ export default function App() {
     }
     // título: só no compacto
     if (titleRef.current) titleRef.current.style.opacity = clamp((kv - 0.4) / 0.6).toFixed(3);
+    // letra no notch: some rápido no hover, quando o título entra no lugar
+    if (lyricRef.current) lyricRef.current.style.opacity = (clamp(lwv) * clamp(1 - kv * 2.5)).toFixed(3);
 
     // conteúdo aberto: entra depois de 35% do caminho, com desfoque 7 → 0
     const c = clamp((v - 0.35) / 0.65);
@@ -184,11 +195,12 @@ export default function App() {
       st.opacity = ho.toFixed(3);
       st.visibility = ho > 0.001 ? "visible" : "hidden";
     }
-  }, [o, k, m]);
+  }, [o, k, m, lw]);
 
   useEffect(() => o.on("change", draw), [o, draw]);
   useEffect(() => k.on("change", draw), [k, draw]);
   useEffect(() => m.on("change", draw), [m, draw]);
+  useEffect(() => lw.on("change", draw), [lw, draw]);
   useEffect(draw, [draw, mode]);
 
   // ---- estágios: descanso → compacto (hover) → expandido (clique) -----------------------------
@@ -199,9 +211,10 @@ export default function App() {
   const animO = useRef<AnimationPlaybackControls | null>(null);
   const animK = useRef<AnimationPlaybackControls | null>(null);
   const animM = useRef<AnimationPlaybackControls | null>(null);
+  const animLw = useRef<AnimationPlaybackControls | null>(null);
 
   const stageHotRect = useCallback(
-    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, modeRef.current)),
+    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, modeRef.current, notchLyricRef.current)),
     [],
   );
 
@@ -302,6 +315,12 @@ export default function App() {
     sendHotRect(stageRef.current);
   }, [mode, m, spring, sendHotRect]);
 
+  // Letra no notch ligada/desligada (ou letra encontrada/perdida): alarga ou recolhe com mola.
+  useEffect(() => {
+    spring(lw, animLw, notchLyric ? 1 : 0);
+    sendHotRect(stageRef.current);
+  }, [notchLyric, lw, spring, sendHotRect]);
+
   // ---- dados do Windows ----------------------------------------------------------------------
   // Consulta 1x/s tocando e com menos frequência parado; pausa com a janela escondida
   // (tela cheia). A capa só vem quando a faixa muda, e nada redesenha se nada mudou.
@@ -388,12 +407,12 @@ export default function App() {
     if (IN_TAURI) invoke("seek", { positionMs }).catch(console.error);
   };
 
-  const livePosition = useLivePosition(
+  const lyricIndex = useLyricIndex(
+    lyrics,
     mediaInfo.position_ms ?? 0,
     mediaInfo.is_playing,
-    stage === "expanded" && lyrics !== null,
+    stage === "expanded" || (notchLyric && stage === "rest"),
   );
-  const lyricIndex = lyrics ? lineAt(lyrics, livePosition) : -1;
   const lyricLine = lyrics && lyricIndex >= 0 ? lyrics[lyricIndex].text : "";
 
   const cover = mediaInfo.thumbnail_base64 ? (
@@ -417,9 +436,18 @@ export default function App() {
 
         {/* descanso: capa (no .hero) + equalizador; compacto: + título */}
         <div className="pill" ref={pillRef}>
-          <span className="pill-info" ref={titleRef}>
-            <span className="pill-title">{mediaInfo.has_media ? mediaInfo.title : "Nenhuma mídia"}</span>
-            {settings.show_clock && <span className="pill-time">{formatClock(now)}</span>}
+          <span className="pill-text">
+            <span className="pill-info" ref={titleRef}>
+              <span className="pill-title">{mediaInfo.has_media ? mediaInfo.title : "Nenhuma mídia"}</span>
+              {settings.show_clock && <span className="pill-time">{formatClock(now)}</span>}
+            </span>
+            {notchLyric && (
+              <span className="pill-lyric" ref={lyricRef}>
+                <span className="pill-lyric-line" key={lyricIndex}>
+                  {lyricLine || "♪"}
+                </span>
+              </span>
+            )}
           </span>
           {mediaInfo.has_media && (
             <div className="eq">

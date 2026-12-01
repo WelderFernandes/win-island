@@ -15,6 +15,9 @@ export const MINI: Size = { w: 64, h: 6 };
 // compacto (hover): ganha espaço para o título
 export const COMPACT_MEDIA: Size = { w: 300, h: 34 };
 export const COMPACT_IDLE: Size = { w: 220, h: 34 };
+// descanso tocando com a letra no notch: capa + linha da letra + equalizador.
+// Mesma largura do compacto, para o hover só trocar a letra pelo título.
+export const LYRICS_REST: Size = { w: COMPACT_MEDIA.w, h: COMPACT_MEDIA.h };
 
 /** Estado da mídia que define o descanso. */
 export type MediaMode = "playing" | "paused" | "idle";
@@ -49,10 +52,17 @@ export function nextStage(stage: Stage, event: StageEvent): Stage {
   }
 }
 
-export function stageSize(stage: Stage, mode: MediaMode): Size {
+/** Tamanho do descanso: entalhe, capa + equalizador, ou alargado com a linha da letra. */
+export function restSize(mode: MediaMode, lyricLine: boolean): Size {
+  if (!restShowsContent(mode)) return MINI;
+  return lyricLine ? LYRICS_REST : CLOSED_MEDIA;
+}
+
+/** `lyricLine`: há uma linha da letra para mostrar no notch (opção ligada e letra encontrada). */
+export function stageSize(stage: Stage, mode: MediaMode, lyricLine = false): Size {
   if (stage === "expanded") return OPEN;
   if (stage === "compact") return mode === "idle" ? COMPACT_IDLE : COMPACT_MEDIA;
-  return restShowsContent(mode) ? CLOSED_MEDIA : MINI;
+  return restSize(mode, lyricLine);
 }
 
 // Molas (massa 1): abrir é um pouco mais solto que fechar.
