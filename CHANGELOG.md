@@ -5,6 +5,8 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e este projeto segue [Semantic Versioning (SemVer)](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
+
+## [v0.3.0] - 2026-12-01
 ### Added
 - **Configurações:** nova janela, aberta pela engrenagem no player expandido ou pela bandeja ("Configurações…"), para ligar ou desligar o esconder em tela cheia, data e hora, letras, cores da capa e o início com o Windows. As preferências ficam em `settings.json` na pasta de configuração do app e valem na hora.
 - **Esconder em tela cheia:** o notch some durante jogos, vídeos e apresentações em tela cheia e volta sozinho, sem roubar o foco.
