@@ -1,7 +1,20 @@
-import { useState, useEffect } from "react";
-import { motion, AnimatePresence, type Transition } from "framer-motion";
-import { Play, Pause, SkipForward, SkipBack, Music, Volume2, Battery, BatteryCharging } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { animate, motion, useMotionValue, type AnimationPlaybackControls } from "framer-motion";
+import { Play, Pause, SkipForward, SkipBack, Music, Battery, BatteryCharging } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import {
+  CLOSED_IDLE,
+  CLOSED_MEDIA,
+  CLOSE_SPRING,
+  HOVER_DELAY_MS,
+  OPEN_SPRING,
+  clamp,
+  hotRect,
+  lerp,
+  notchPath,
+  sizeAt,
+} from "./notch";
 import "./App.css";
 
 interface MediaSessionInfo {
@@ -18,262 +31,248 @@ interface SystemStatusInfo {
   has_battery: boolean;
 }
 
-// 3 Estágios da Ilha:
-// 1. "bubble": escondidinha no topo como uma bolha discreta
-// 2. "compact": ilha em si com informações ao passar o mouse
-// 3. "expanded": painel completo aberto ao clicar
-type IslandStage = "bubble" | "compact" | "expanded";
+const IN_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const REDUCED = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Fora do Tauri (vite no navegador) os comandos nativos não existem: mostra dados de exemplo.
+const DEMO_MEDIA: MediaSessionInfo = {
+  title: "Faixa de exemplo",
+  artist: "Artista",
+  is_playing: true,
+  has_media: true,
+  thumbnail_base64: null,
+};
 
 export default function App() {
-  const [stage, setStage] = useState<IslandStage>("bubble");
-  const [mediaInfo, setMediaInfo] = useState<MediaSessionInfo>({
-    title: "Nenhuma mídia",
-    artist: "Windows Media",
-    is_playing: false,
-    has_media: false,
-    thumbnail_base64: null,
-  });
+  const [mediaInfo, setMediaInfo] = useState<MediaSessionInfo>(
+    IN_TAURI
+      ? { title: "Nenhuma mídia", artist: "Windows Media", is_playing: false, has_media: false, thumbnail_base64: null }
+      : DEMO_MEDIA,
+  );
   const [systemStatus, setSystemStatus] = useState<SystemStatusInfo>({
     battery_percent: 100,
     is_charging: true,
     has_battery: false,
   });
 
-  // Polling GSMTC system media e bateria
+  // o: progresso do notch (0 fechado → 1 aberto), movido por mola
+  const o = useMotionValue(0);
+  const closedRef = useRef(CLOSED_IDLE);
+  closedRef.current = mediaInfo.has_media ? CLOSED_MEDIA : CLOSED_IDLE;
+
+  const pathRef = useRef<SVGPathElement>(null);
+  const clipRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLDivElement>(null);
+  const layRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const draw = useCallback(() => {
+    const v = o.get();
+    const q = clamp(v, -0.1, 1.15);
+    const closed = closedRef.current;
+    const { w, h } = sizeAt(q, closed);
+    const g = notchPath(w, h);
+    pathRef.current?.setAttribute("d", g.d);
+    if (clipRef.current) clipRef.current.style.clipPath = `path('${g.d}')`;
+
+    // pílula fechada: some rápido assim que o notch começa a abrir
+    const pa = clamp(1 - v * 2.2);
+    if (pillRef.current) {
+      const p = pillRef.current.style;
+      p.opacity = (pa * pa).toFixed(3);
+      p.left = `${(g.x0 + 34).toFixed(2)}px`;
+      p.width = `${Math.max(0, closed.w - 44).toFixed(2)}px`;
+      p.height = `${closed.h}px`;
+      p.visibility = pa > 0.001 ? "visible" : "hidden";
+    }
+
+    // conteúdo aberto: entra depois de 35% do caminho, com desfoque 7 → 0
+    const c = clamp((v - 0.35) / 0.65);
+    for (const el of layRefs.current) {
+      if (!el) continue;
+      el.style.opacity = c.toFixed(3);
+      el.style.transform = `translate(${g.x0.toFixed(2)}px, ${(-5 * (1 - c)).toFixed(2)}px)`;
+      el.style.filter = c > 0.001 && c < 0.999 ? `blur(${(7 * (1 - c)).toFixed(2)}px)` : "none";
+      el.style.visibility = c > 0.001 ? "visible" : "hidden";
+    }
+
+    // capa: desliza da pílula para o player, com leve desfoque só enquanto se move
+    if (heroRef.current) {
+      const s = lerp(22, 62, q);
+      const bl = Math.min(2.4, Math.abs(o.getVelocity()) * 0.35);
+      const st = heroRef.current.style;
+      st.left = `${(g.x0 + lerp(6, 22, q)).toFixed(2)}px`;
+      st.top = `${lerp(6, 36, q).toFixed(2)}px`;
+      st.width = st.height = `${s.toFixed(2)}px`;
+      st.borderRadius = `${lerp(6, 10, clamp(q)).toFixed(2)}px`;
+      st.filter = bl > 0.05 ? `blur(${bl.toFixed(2)}px)` : "none";
+      st.opacity = (closed === CLOSED_MEDIA ? 1 : c).toFixed(3);
+    }
+  }, [o]);
+
+  useEffect(() => o.on("change", draw), [o, draw]);
+  useEffect(draw, [draw, mediaInfo.has_media]);
+
+  // ---- hover → abrir / fechar ----------------------------------------------------------------
+  const hovered = useRef(false);
+  const openTimer = useRef<number | undefined>(undefined);
+  const anim = useRef<AnimationPlaybackControls | null>(null);
+
+  const sendHotRect = useCallback((open: boolean) => {
+    const rect = hotRect(open, closedRef.current);
+    if (IN_TAURI) invoke("set_hot_rect", { rect }).catch(console.error);
+    return rect;
+  }, []);
+
+  const to = useCallback(
+    (target: 0 | 1) => {
+      anim.current?.stop();
+      if (REDUCED) {
+        o.jump(target);
+        draw();
+        return;
+      }
+      const spring = target ? OPEN_SPRING : CLOSE_SPRING;
+      anim.current = animate(o, target, { type: "spring", ...spring, mass: 1, restDelta: 0.001, restSpeed: 0.01 });
+    },
+    [o, draw],
+  );
+
+  const setHover = useCallback(
+    (on: boolean) => {
+      if (on === hovered.current) return;
+      hovered.current = on;
+      window.clearTimeout(openTimer.current);
+      sendHotRect(on);
+      if (on) openTimer.current = window.setTimeout(() => to(1), HOVER_DELAY_MS);
+      else to(0);
+    },
+    [sendHotRect, to],
+  );
+
+  // No app: o Rust acompanha o cursor (a janela ignora o mouse fora do notch) e avisa por evento.
+  // No navegador: a mesma regra, calculada aqui.
   useEffect(() => {
+    if (IN_TAURI) {
+      sendHotRect(false);
+      const un = listen<boolean>("notch-hover", (e) => setHover(e.payload));
+      return () => {
+        un.then((f) => f());
+      };
+    }
+    const onMove = (e: PointerEvent) => {
+      const r = hotRect(hovered.current, closedRef.current);
+      const box = clipRef.current?.getBoundingClientRect();
+      const x = e.clientX - (box?.left ?? 0);
+      const y = e.clientY - (box?.top ?? 0);
+      setHover(x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+    };
+    const onLeave = () => setHover(false);
+    window.addEventListener("pointermove", onMove);
+    document.documentElement.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
+    };
+  }, [sendHotRect, setHover]);
+
+  // O tamanho fechado muda com a mídia: atualiza a área sensível.
+  useEffect(() => {
+    if (!hovered.current) sendHotRect(false);
+  }, [mediaInfo.has_media, sendHotRect]);
+
+  // ---- dados do Windows ----------------------------------------------------------------------
+  useEffect(() => {
+    if (!IN_TAURI) return;
     const fetchStatus = async () => {
       try {
-        const media = await invoke<MediaSessionInfo>("get_media_info");
-        setMediaInfo(media);
-
-        const sys = await invoke<SystemStatusInfo>("get_system_status");
-        setSystemStatus(sys);
+        setMediaInfo(await invoke<MediaSessionInfo>("get_media_info"));
+        setSystemStatus(await invoke<SystemStatusInfo>("get_system_status"));
       } catch (err) {
         console.error("Erro ao obter status do Windows:", err);
       }
     };
-
     fetchStatus();
     const interval = setInterval(fetchStatus, 1000);
     return () => clearInterval(interval);
   }, []);
 
-  const handleMouseEnter = () => {
-    if (stage === "bubble") {
-      setStage("compact");
-    }
-  };
-
-  const handleMouseLeave = () => {
-    if (stage === "compact") {
-      setStage("bubble");
-    }
-  };
-
-  const handlePillClick = () => {
-    if (stage === "bubble" || stage === "compact") {
-      setStage("expanded");
-    }
-  };
-
-  const handleClose = (e: React.MouseEvent) => {
+  const cmd = (name: string, after?: () => void) => async (e: React.MouseEvent) => {
     e.stopPropagation();
-    setStage("bubble");
-  };
-
-  const handleTogglePlay = async (e: React.MouseEvent) => {
-    e.stopPropagation();
+    if (!IN_TAURI) return after?.();
     try {
-      await invoke("toggle_play_pause");
-      setMediaInfo((prev) => ({ ...prev, is_playing: !prev.is_playing }));
+      await invoke(name);
+      after?.();
     } catch (err) {
       console.error(err);
     }
   };
+  const togglePlay = cmd("toggle_play_pause", () => setMediaInfo((p) => ({ ...p, is_playing: !p.is_playing })));
 
-  const handleSkipNext = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      await invoke("skip_next");
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const handleSkipPrev = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      await invoke("skip_previous");
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  // Física elástica de mola estilo macOS
-  const springTransition: Transition = {
-    type: "spring",
-    stiffness: 420,
-    damping: 28,
-    mass: 0.75,
-  };
+  const cover = mediaInfo.thumbnail_base64 ? (
+    <img src={mediaInfo.thumbnail_base64} alt="" />
+  ) : (
+    <Music size={14} />
+  );
 
   return (
-    <div className="island-container">
-      <motion.div
-        className="island-pill"
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        onClick={handlePillClick}
-        layout
-        initial={false}
-        animate={{
-          width: stage === "bubble" ? 54 : stage === "compact" ? 230 : 380,
-          height: stage === "bubble" ? 14 : stage === "compact" ? 38 : 165,
-          borderBottomLeftRadius: stage === "bubble" ? 12 : stage === "compact" ? 20 : 32,
-          borderBottomRightRadius: stage === "bubble" ? 12 : stage === "compact" ? 20 : 32,
-          borderTopLeftRadius: 0,
-          borderTopRightRadius: 0,
-        }}
-        transition={springTransition}
-      >
-        <AnimatePresence mode="wait">
-          {stage === "bubble" && (
-            <motion.div
-              key="bubble"
-              className="island-bubble"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-            >
-              <div className="bubble-glow" />
-            </motion.div>
+    <div className="stage">
+      <svg className="shape" width="100%" height="100%" aria-hidden="true">
+        <path ref={pathRef} />
+      </svg>
+
+      <div className="clip" ref={clipRef}>
+        {/* fechado: capa + título + equalizador */}
+        <div className="pill" ref={pillRef}>
+          <span className="pill-title">{mediaInfo.has_media ? mediaInfo.title : ""}</span>
+          {mediaInfo.has_media && (
+            <div className="eq">
+              {[0.4, 0.8, 0.5, 0.9, 0.3].map((hgt, i) => (
+                <motion.i
+                  key={i}
+                  animate={mediaInfo.is_playing ? { height: [hgt * 14, 14, 4, hgt * 12] } : { height: 3 }}
+                  transition={{ repeat: Infinity, repeatType: "reverse", duration: 0.5 + i * 0.1, ease: "easeInOut" }}
+                />
+              ))}
+            </div>
           )}
+        </div>
 
-          {stage === "compact" && (
-            <motion.div
-              key="compact"
-              className="island-compact"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-            >
-              <div className="left-icon">
-                {mediaInfo.thumbnail_base64 ? (
-                  <img
-                    src={mediaInfo.thumbnail_base64}
-                    alt="Cover"
-                    style={{ width: 18, height: 18, borderRadius: 5, objectFit: "cover" }}
-                  />
-                ) : (
-                  <Music size={15} />
-                )}
-                <span style={{ maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {mediaInfo.has_media ? mediaInfo.title : "Dynamic Island"}
-                </span>
-              </div>
-              <div className="right-visualizer">
-                {systemStatus.has_battery && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 3, marginRight: 6, fontSize: 11, opacity: 0.8 }}>
-                    {systemStatus.is_charging ? <BatteryCharging size={13} color="#22c55e" /> : <Battery size={13} />}
-                    <span>{systemStatus.battery_percent}%</span>
-                  </div>
-                )}
-                {[0.4, 0.8, 0.5, 0.9, 0.3].map((height, i) => (
-                  <motion.div
-                    key={i}
-                    className="bar"
-                    animate={
-                      mediaInfo.is_playing
-                        ? {
-                            height: [height * 14, 16, 4, height * 12],
-                          }
-                        : { height: 4 }
-                    }
-                    transition={{
-                      repeat: Infinity,
-                      repeatType: "reverse",
-                      duration: 0.5 + i * 0.1,
-                      ease: "easeInOut",
-                    }}
-                  />
-                ))}
-              </div>
-            </motion.div>
+        <div className="hero" ref={heroRef}>
+          {cover}
+        </div>
+
+        {/* aberto: cabeçalho e controles */}
+        <div className="lay hdr" ref={(el) => void (layRefs.current[0] = el)}>
+          <div className="track">
+            <span className="track-title">{mediaInfo.title}</span>
+            <span className="track-artist">{mediaInfo.artist}</span>
+          </div>
+          {systemStatus.has_battery && (
+            <div className="batt">
+              {systemStatus.is_charging ? <BatteryCharging size={15} color="#22c55e" /> : <Battery size={15} />}
+              <span>{systemStatus.battery_percent}%</span>
+            </div>
           )}
+        </div>
 
-          {stage === "expanded" && (
-            <motion.div
-              key="expanded"
-              className="island-expanded"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.2 }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="expanded-header">
-                <div className="album-cover" style={{ overflow: "hidden" }}>
-                  {mediaInfo.thumbnail_base64 ? (
-                    <img
-                      src={mediaInfo.thumbnail_base64}
-                      alt="Album Cover"
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    />
-                  ) : (
-                    <Music size={24} color="#ffffff" />
-                  )}
-                </div>
-                <div className="track-details">
-                  <span className="track-title">{mediaInfo.title}</span>
-                  <span className="track-artist">{mediaInfo.artist}</span>
-                </div>
-                {systemStatus.has_battery && (
-                  <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 4, fontSize: 12, opacity: 0.8 }}>
-                    {systemStatus.is_charging ? <BatteryCharging size={15} color="#22c55e" /> : <Battery size={15} />}
-                    <span>{systemStatus.battery_percent}%</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="progress-container">
-                <div className="progress-bar" />
-              </div>
-
-              <div className="expanded-controls">
-                <Volume2 size={18} color="rgba(255, 255, 255, 0.6)" />
-
-                <div className="playback-buttons">
-                  <button className="ctrl-btn" onClick={handleSkipPrev} aria-label="Anterior">
-                    <SkipBack size={18} />
-                  </button>
-
-                  <button
-                    className="ctrl-btn"
-                    onClick={handleTogglePlay}
-                    aria-label={mediaInfo.is_playing ? "Pausar" : "Reproduzir"}
-                  >
-                    {mediaInfo.is_playing ? <Pause size={22} fill="white" /> : <Play size={22} fill="white" />}
-                  </button>
-
-                  <button className="ctrl-btn" onClick={handleSkipNext} aria-label="Próximo">
-                    <SkipForward size={18} />
-                  </button>
-                </div>
-
-                <button
-                  className="ctrl-btn"
-                  onClick={handleClose}
-                  style={{ fontSize: 12, opacity: 0.6 }}
-                >
-                  Fechar
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+        <div className="lay ctl" ref={(el) => void (layRefs.current[1] = el)}>
+          <div className="progress">
+            <div />
+          </div>
+          <div className="buttons">
+            <button className="ctrl-btn" onClick={cmd("skip_previous")} aria-label="Anterior">
+              <SkipBack size={18} />
+            </button>
+            <button className="ctrl-btn" onClick={togglePlay} aria-label={mediaInfo.is_playing ? "Pausar" : "Reproduzir"}>
+              {mediaInfo.is_playing ? <Pause size={22} fill="white" /> : <Play size={22} fill="white" />}
+            </button>
+            <button className="ctrl-btn" onClick={cmd("skip_next")} aria-label="Próximo">
+              <SkipForward size={18} />
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
