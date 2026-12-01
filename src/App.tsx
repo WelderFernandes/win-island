@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, type AnimationPlaybackControls } from "framer-motion";
 import { Play, Pause, SkipForward, SkipBack, Music, Battery, BatteryCharging } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
+import { formatTime, progressFraction, seekPosition } from "./player";
 import { listen } from "@tauri-apps/api/event";
 import {
   CLOSED_IDLE,
@@ -29,6 +30,8 @@ interface MediaSessionInfo {
   is_playing: boolean;
   has_media: boolean;
   thumbnail_base64?: string | null;
+  position_ms?: number;
+  duration_ms?: number;
 }
 
 interface SystemStatusInfo {
@@ -47,6 +50,8 @@ const DEMO_MEDIA: MediaSessionInfo = {
   is_playing: true,
   has_media: true,
   thumbnail_base64: null,
+  position_ms: 72_000,
+  duration_ms: 214_000,
 };
 
 export default function App() {
@@ -245,6 +250,15 @@ export default function App() {
   };
   const togglePlay = cmd("toggle_play_pause", () => setMediaInfo((p) => ({ ...p, is_playing: !p.is_playing })));
 
+  const onSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const bar = e.currentTarget.getBoundingClientRect();
+    const positionMs = seekPosition(e.clientX - bar.left, bar.width, mediaInfo.duration_ms ?? 0);
+    if (positionMs === null) return;
+    setMediaInfo((p) => ({ ...p, position_ms: positionMs }));
+    if (IN_TAURI) invoke("seek", { positionMs }).catch(console.error);
+  };
+
   const cover = mediaInfo.thumbnail_base64 ? (
     <img src={mediaInfo.thumbnail_base64} alt="" />
   ) : (
@@ -295,9 +309,30 @@ export default function App() {
         </div>
 
         <div className="lay ctl" ref={(el) => void (layRefs.current[1] = el)}>
-          <div className="progress">
-            <div />
-          </div>
+          {(mediaInfo.duration_ms ?? 0) > 0 ? (
+            <div className="timeline">
+              <span className="time">{formatTime(mediaInfo.position_ms ?? 0)}</span>
+              <div
+                className="progress"
+                onClick={onSeek}
+                role="slider"
+                aria-label="Posição da faixa"
+                aria-valuemin={0}
+                aria-valuemax={mediaInfo.duration_ms}
+                aria-valuenow={mediaInfo.position_ms}
+              >
+                <div
+                  className={mediaInfo.is_playing ? "playing" : undefined}
+                  style={{
+                    width: `${progressFraction(mediaInfo.position_ms ?? 0, mediaInfo.duration_ms ?? 0) * 100}%`,
+                  }}
+                />
+              </div>
+              <span className="time">{formatTime(mediaInfo.duration_ms ?? 0)}</span>
+            </div>
+          ) : (
+            <div className="progress" />
+          )}
           <div className="buttons">
             <button className="ctrl-btn" onClick={cmd("skip_previous")} aria-label="Anterior">
               <SkipBack size={18} />
