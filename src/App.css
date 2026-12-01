@@ -155,6 +155,7 @@ body,
 /* data e hora no topo do player, entre as "orelhas" do notch */
 .datebar {
   top: 12px;
+  pointer-events: none; /* fica por cima da barra de abas: deixa os cliques passarem */
   text-align: center;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -231,11 +232,25 @@ body,
 
 /* fechar: canto superior direito do player, discreto até o hover */
 /* configurações e fechar: canto superior direito do player, discretos até o hover */
+/* barra do topo do player: abas das páginas à esquerda, configurações e fechar à direita */
+.topbar {
+  top: 6px;
+  height: 28px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tabs,
 .hdr-actions {
-  align-self: flex-start;
   display: flex;
   gap: 2px;
-  margin: 2px -8px 0 0;
+}
+
+.tab.active {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .hdr-btn {
@@ -360,4 +375,261 @@ body,
 
 .ctrl-btn:active {
   transform: scale(0.95);
+}
+
+/* ---- páginas (abaixo da barra do topo) ---- */
+.page-body {
+  top: 38px;
+  height: 128px;
+  padding: 0 22px;
+}
+
+.page-empty {
+  margin-top: 26px;
+  text-align: center;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* tarefas */
+.todo-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.todo-add input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  user-select: text;
+}
+
+.todo-add input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.todo-add input:focus {
+  outline: 1px solid var(--accent, rgba(255, 255, 255, 0.5));
+}
+
+.todo-add button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.todo-count {
+  min-width: 28px;
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.todo-list {
+  list-style: none;
+  margin-top: 6px;
+  max-height: 88px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.todo-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  font-size: 12.5px;
+}
+
+.todo-check {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  background: none;
+  color: #000;
+  cursor: pointer;
+}
+
+.todo-list li.done .todo-check {
+  border-color: var(--accent, #30d158);
+  background: var(--accent, #30d158);
+}
+
+.todo-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todo-list li.done .todo-text {
+  color: rgba(255, 255, 255, 0.4);
+  text-decoration: line-through;
+}
+
+.todo-time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent, rgba(255, 255, 255, 0.6));
+}
+
+.todo-remove {
+  display: grid;
+  place-items: center;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.todo-list li:hover .todo-remove,
+.todo-remove:focus-visible {
+  opacity: 1;
+}
+
+/* pomodoro */
+.timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.timer-main {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.timer-mode {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.timer-mode.focus {
+  color: var(--accent, #ff6b5a);
+}
+
+.timer-clock {
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-actions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  width: 100%;
+}
+
+.timer-actions > :first-child {
+  justify-self: end;
+  margin-right: 18px;
+}
+
+.timer-toggle {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.timer-today {
+  justify-self: start;
+  margin-left: 18px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* água */
+.water {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.water-amount {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.water-ml {
+  font-size: 30px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.water-goal {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.water-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.water-bar div {
+  height: 100%;
+  border-radius: 3px;
+  background: #4fc3f7;
+  transition: width 0.4s ease;
+}
+
+.water-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.water-undo:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.water-drink {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 16px;
+  background: rgba(79, 195, 247, 0.18);
+  color: #b3e5fc;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.water-drink:hover {
+  background: rgba(79, 195, 247, 0.28);
+}
+
+.water-hint {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.5);
 }

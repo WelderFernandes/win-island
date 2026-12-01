@@ -6,6 +6,9 @@ import {
   SkipForward,
   SkipBack,
   Music,
+  ListTodo,
+  Timer,
+  GlassWater,
   Battery,
   BatteryCharging,
   X,
@@ -30,6 +33,15 @@ import { formatClock, formatDate, useClock } from "./clock";
 import { useAccent } from "./accent";
 import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
+import { normalizePages, type PageId } from "./pages";
+import { usePomodoro, useTodos, useWater } from "./productivity";
+import TodoPage from "./pages/TodoPage";
+import TimerPage from "./pages/TimerPage";
+import WaterPage from "./pages/WaterPage";
+
+// Ícone de cada página na barra de abas.
+const PAGE_ICONS: Record<PageId, typeof Music> = { music: Music, todo: ListTodo, timer: Timer, water: GlassWater };
+const PAGE_TITLES: Record<PageId, string> = { music: "Música", todo: "Tarefas", timer: "Pomodoro", water: "Água" };
 import {
   CLOSED_MEDIA,
   CLOSE_SPRING,
@@ -94,6 +106,13 @@ const DEMO_MEDIA: MediaSessionInfo = {
   duration_ms: 214_000,
 };
 
+/** Aviso mostrado no notch por alguns segundos; `page` é aberta ao clicar nele. */
+interface NotchAlert {
+  text: string;
+  page?: PageId;
+}
+const ALERT_MS = 8000;
+
 // Mede a largura de uma linha da letra com a mesma fonte do notch (.pill + .pill-lyric-line).
 const LYRIC_FONT = '600 12.5px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
 let measureCtx: CanvasRenderingContext2D | null = null;
@@ -137,13 +156,31 @@ export default function App() {
   modeRef.current = mode;
   // letra no notch: tocando e com letra encontrada, o descanso se alarga (lw: 0 → 1)
   const notchLyric = settings.show_lyrics && settings.lyrics_in_notch && mode === "playing" && lyrics !== null;
-  const lw = useMotionValue(notchLyric ? 1 : 0);
+  // avisos (lembretes, fim do pomodoro...) também alargam o notch, em qualquer modo
+  const [alert, setAlert] = useState<NotchAlert | null>(null);
+  const alertTimer = useRef<number | undefined>(undefined);
+  const notify = useCallback((text: string, page?: PageId) => {
+    window.clearTimeout(alertTimer.current);
+    setAlert({ text, page });
+    alertTimer.current = window.setTimeout(() => setAlert(null), ALERT_MS);
+  }, []);
+  const notchWide = notchLyric || alert !== null;
+  const todos = useTodos(notify);
+  const pomodoro = usePomodoro(
+    { focusMin: settings.pomodoro_focus_min, breakMin: settings.pomodoro_break_min },
+    notify,
+  );
+  const water = useWater(
+    { goalMl: settings.water_goal_ml, cupMl: settings.water_cup_ml, reminderMin: settings.water_reminder_min },
+    notify,
+  );
+  const lw = useMotionValue(notchWide ? 1 : 0);
   // largura do notch com letra, que acompanha a linha atual (animada com mola)
   const lyw = useMotionValue(LYRICS_REST.w);
   const lyricWidthRef = useRef(LYRICS_REST.w);
   const animLyw = useRef<AnimationPlaybackControls | null>(null);
-  const notchLyricRef = useRef(notchLyric);
-  notchLyricRef.current = notchLyric;
+  const notchWideRef = useRef(notchWide);
+  notchWideRef.current = notchWide;
 
   const pathRef = useRef<SVGPathElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
@@ -151,6 +188,10 @@ export default function App() {
   const titleRef = useRef<HTMLSpanElement>(null);
   const lyricRef = useRef<HTMLSpanElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
+  // página aberta no notch expandido; fora da música, a capa some do player
+  const [page, setPage] = useState<PageId>("music");
+  const pageRef = useRef<PageId>("music");
+  pageRef.current = page;
   const layRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const draw = useCallback(() => {
@@ -165,7 +206,7 @@ export default function App() {
     const compact = media ? COMPACT_MEDIA : COMPACT_IDLE;
     const closed = { w: lerp(rest.w, compact.w, kv), h: lerp(rest.h, compact.h, kv) };
     // capa e equalizador: visíveis no descanso só tocando; no entalhe aparecem ao crescer no hover
-    const show = clamp(Math.max(mv, kv));
+    const show = clamp(Math.max(mv, kv, lwv));
     const { w, h } = sizeAt(q, closed);
     const g = notchPath(w, h);
     pathRef.current?.setAttribute("d", g.d);
@@ -206,7 +247,8 @@ export default function App() {
       st.width = st.height = `${s.toFixed(2)}px`;
       st.borderRadius = `${lerp(6, 10, clamp(q)).toFixed(2)}px`;
       st.filter = bl > 0.05 ? `blur(${bl.toFixed(2)}px)` : "none";
-      const ho = media ? Math.max(show, c) : c;
+      let ho = media ? Math.max(show, c) : c;
+      if (pageRef.current !== "music") ho = Math.min(ho, 1 - c);
       st.opacity = ho.toFixed(3);
       st.visibility = ho > 0.001 ? "visible" : "hidden";
     }
@@ -218,6 +260,8 @@ export default function App() {
   useEffect(() => lw.on("change", draw), [lw, draw]);
   useEffect(() => lyw.on("change", draw), [lyw, draw]);
   useEffect(draw, [draw, mode]);
+  // trocar de página monta elementos novos (sem o estilo do draw): redesenha
+  useEffect(draw, [draw, page]);
 
   // ---- estágios: descanso → compacto (hover) → expandido (clique) -----------------------------
   const stageRef = useRef<Stage>("rest");
@@ -230,7 +274,7 @@ export default function App() {
   const animLw = useRef<AnimationPlaybackControls | null>(null);
 
   const stageHotRect = useCallback(
-    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, modeRef.current, notchLyricRef.current ? lyricWidthRef.current : null)),
+    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, modeRef.current, notchWideRef.current ? lyricWidthRef.current : null)),
     [],
   );
 
@@ -284,8 +328,21 @@ export default function App() {
   const setHover = useCallback((on: boolean) => go(on ? "enter" : "leave"), [go]);
 
   const onStageClick = () => {
+    // clicar num aviso abre o player na página de onde ele veio, mesmo a partir do descanso
+    if (alert) {
+      if (alert.page) setPage(alert.page);
+      setAlert(null);
+      go("click");
+      return;
+    }
     if (stageRef.current !== "rest") go("click");
   };
+
+  // páginas visíveis, na ordem das configurações; se a atual for escondida, volta para a música
+  const pages = normalizePages(settings.pages);
+  useEffect(() => {
+    if (!pages.includes(page)) setPage("music");
+  }, [pages, page]);
 
   const onClose = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -333,9 +390,9 @@ export default function App() {
 
   // Letra no notch ligada/desligada (ou letra encontrada/perdida): alarga ou recolhe com mola.
   useEffect(() => {
-    spring(lw, animLw, notchLyric ? 1 : 0);
+    spring(lw, animLw, notchWide ? 1 : 0);
     sendHotRect(stageRef.current);
-  }, [notchLyric, lw, spring, sendHotRect]);
+  }, [notchWide, lw, spring, sendHotRect]);
 
   // ---- dados do Windows ----------------------------------------------------------------------
   // Consulta 1x/s tocando e com menos frequência parado; pausa com a janela escondida
@@ -430,12 +487,12 @@ export default function App() {
     stage === "expanded" || (notchLyric && stage === "rest"),
   );
   const lyricLine = lyrics && lyricIndex >= 0 ? lyrics[lyricIndex].text : "";
-  const notchLyricText = lyricLine || "♪";
+  const notchText = alert ? alert.text : lyricLine || "♪";
 
   // A largura do notch com letra segue a linha atual, para a letra não ser cortada.
   useEffect(() => {
-    if (!notchLyric) return;
-    const width = lyricRestWidth(measureLyric(notchLyricText));
+    if (!notchWide) return;
+    const width = lyricRestWidth(measureLyric(notchText));
     if (width === lyricWidthRef.current) return;
     lyricWidthRef.current = width;
     animLyw.current?.stop();
@@ -443,7 +500,7 @@ export default function App() {
       ? (lyw.jump(width), null)
       : animate(lyw, width, { type: "spring", ...OPEN_SPRING, mass: 1, restDelta: 0.5 });
     sendHotRect(stageRef.current);
-  }, [notchLyric, notchLyricText, lyw, sendHotRect]);
+  }, [notchWide, notchText, lyw, sendHotRect]);
 
   const cover = mediaInfo.thumbnail_base64 ? (
     <img src={mediaInfo.thumbnail_base64} alt="" />
@@ -471,10 +528,10 @@ export default function App() {
               <span className="pill-title">{mediaInfo.has_media ? mediaInfo.title : "Nenhuma mídia"}</span>
               {settings.show_clock && <span className="pill-time">{formatClock(now)}</span>}
             </span>
-            {notchLyric && (
+            {notchWide && (
               <span className="pill-lyric" ref={lyricRef}>
-                <span className="pill-lyric-line" key={lyricIndex}>
-                  {notchLyricText}
+                <span className="pill-lyric-line" key={alert ? `aviso:${alert.text}` : lyricIndex}>
+                  {notchText}
                 </span>
               </span>
             )}
@@ -496,13 +553,54 @@ export default function App() {
           {cover}
         </div>
 
-        {/* aberto: cabeçalho e controles */}
+        {/* aberto: abas das páginas (à esquerda) e configurações/fechar (à direita) */}
+        <div className="lay topbar" ref={(el) => void (layRefs.current[4] = el)}>
+          <div className="tabs" role="tablist" aria-label="Páginas">
+            {pages.length > 1 &&
+              pages.map((id) => {
+                const Icon = PAGE_ICONS[id];
+                return (
+                  <button
+                    key={id}
+                    role="tab"
+                    aria-selected={page === id}
+                    className={page === id ? "ctrl-btn hdr-btn tab active" : "ctrl-btn hdr-btn tab"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPage(id);
+                    }}
+                    aria-label={PAGE_TITLES[id]}
+                    title={PAGE_TITLES[id]}
+                  >
+                    <Icon size={15} />
+                  </button>
+                );
+              })}
+          </div>
+          <div className="hdr-actions">
+            <button
+              className="ctrl-btn hdr-btn"
+              onClick={onOpenSettings}
+              aria-label="Configurações"
+              title="Configurações"
+            >
+              <SettingsIcon size={15} />
+            </button>
+            <button className="ctrl-btn hdr-btn" onClick={onClose} aria-label="Fechar" title="Fechar">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* aberto: cabeçalho e controles da música */}
         {settings.show_clock && (
           <div className="lay datebar" ref={(el) => void (layRefs.current[2] = el)}>
             {formatDate(now)} · {formatClock(now)}
           </div>
         )}
 
+        {page === "music" && (
+        <>
         <div className="lay hdr" ref={(el) => void (layRefs.current[0] = el)}>
           <div className="track">
             <span className="track-title">{mediaInfo.title}</span>
@@ -519,19 +617,6 @@ export default function App() {
               <span>{systemStatus.battery_percent}%</span>
             </div>
           )}
-          <div className="hdr-actions">
-            <button
-              className="ctrl-btn hdr-btn"
-              onClick={onOpenSettings}
-              aria-label="Configurações"
-              title="Configurações"
-            >
-              <SettingsIcon size={15} />
-            </button>
-            <button className="ctrl-btn hdr-btn" onClick={onClose} aria-label="Fechar" title="Fechar">
-              <X size={16} />
-            </button>
-          </div>
         </div>
 
         <div className="lay ctl" ref={(el) => void (layRefs.current[1] = el)}>
@@ -599,6 +684,25 @@ export default function App() {
             )}
           </div>
         </div>
+        </>
+        )}
+
+        {/* outras páginas: área abaixo da barra do topo */}
+        {page === "todo" && (
+          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
+            <TodoPage api={todos} />
+          </div>
+        )}
+        {page === "timer" && (
+          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
+            <TimerPage api={pomodoro} />
+          </div>
+        )}
+        {page === "water" && (
+          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
+            <WaterPage api={water} />
+          </div>
+        )}
       </div>
     </div>
   );

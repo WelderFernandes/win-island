@@ -23,6 +23,17 @@ pub struct Settings {
     pub lyrics_in_notch: bool,
     /// Tinge o player com a cor predominante da capa.
     pub art_colors: bool,
+    /// Páginas do notch expandido, na ordem em que aparecem (a de música é obrigatória;
+    /// o frontend normaliza a lista).
+    pub pages: Vec<String>,
+    /// Meta diária de água e tamanho do copo, em ml.
+    pub water_goal_ml: u32,
+    pub water_cup_ml: u32,
+    /// Intervalo do lembrete de água, em minutos (0 = desligado).
+    pub water_reminder_min: u32,
+    /// Duração do foco e da pausa do Pomodoro, em minutos.
+    pub pomodoro_focus_min: u32,
+    pub pomodoro_break_min: u32,
 }
 
 impl Default for Settings {
@@ -33,6 +44,14 @@ impl Default for Settings {
             show_lyrics: true,
             lyrics_in_notch: false,
             art_colors: true,
+            pages: ["music", "todo", "timer", "water"]
+                .map(String::from)
+                .to_vec(),
+            water_goal_ml: 2000,
+            water_cup_ml: 250,
+            water_reminder_min: 60,
+            pomodoro_focus_min: 25,
+            pomodoro_break_min: 5,
         }
     }
 }
@@ -105,7 +124,7 @@ pub fn open_window(app: &tauri::AppHandle) -> tauri::Result<()> {
         tauri::WebviewUrl::App("index.html?view=settings".into()),
     )
     .title("win-island — Configurações")
-    .inner_size(440.0, 520.0)
+    .inner_size(440.0, 640.0)
     .resizable(false)
     .maximizable(false)
     .center()
@@ -144,6 +163,26 @@ mod tests {
     fn merge_rejects_wrong_types_and_non_objects() {
         assert!(merge(&Settings::default(), &json!({ "show_clock": "sim" })).is_err());
         assert!(merge(&Settings::default(), &json!(true)).is_err());
+        assert!(merge(&Settings::default(), &json!({ "water_goal_ml": -1 })).is_err());
+    }
+
+    #[test]
+    fn productivity_defaults_and_updates() {
+        let s = Settings::default();
+        assert_eq!(s.pages, ["music", "todo", "timer", "water"]);
+        assert_eq!(
+            (s.water_goal_ml, s.water_cup_ml, s.water_reminder_min),
+            (2000, 250, 60)
+        );
+        assert_eq!((s.pomodoro_focus_min, s.pomodoro_break_min), (25, 5));
+
+        let s = merge(
+            &s,
+            &json!({ "pages": ["music", "timer"], "pomodoro_focus_min": 50 }),
+        )
+        .unwrap();
+        assert_eq!(s.pages, ["music", "timer"]);
+        assert_eq!(s.pomodoro_focus_min, 50);
     }
 
     #[test]

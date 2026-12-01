@@ -61,12 +61,14 @@ export function nextStage(stage: Stage, event: StageEvent): Stage {
 }
 
 /**
- * Tamanho do descanso: entalhe, capa + equalizador, ou alargado com a linha da letra.
- * `lyricWidth`: largura para a linha atual (lyricRestWidth), ou null sem letra no notch.
+ * Tamanho do descanso: entalhe, capa + equalizador, ou alargado com um texto.
+ * `textWidth`: largura para o texto atual (lyricRestWidth) — linha da letra ou aviso —,
+ * ou null sem texto no notch.
  */
-export function restSize(mode: MediaMode, lyricWidth: number | null): Size {
-  if (!restShowsContent(mode)) return MINI;
-  return lyricWidth ? { w: lyricWidth, h: LYRICS_REST.h } : CLOSED_MEDIA;
+export function restSize(mode: MediaMode, textWidth: number | null): Size {
+  // um texto no notch (letra tocando ou aviso) alarga o descanso em qualquer modo
+  if (textWidth) return { w: textWidth, h: LYRICS_REST.h };
+  return restShowsContent(mode) ? CLOSED_MEDIA : MINI;
 }
 
 export function stageSize(stage: Stage, mode: MediaMode, lyricWidth: number | null = null): Size {
