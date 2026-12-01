@@ -5,6 +5,12 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e este projeto segue [Semantic Versioning (SemVer)](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
+### Added
+- **Páginas no notch:** o player expandido ganhou uma barra de abas (Música, Tarefas, Pomodoro e Água). Nas configurações dá para esconder páginas e mudar a ordem; a de música está sempre presente.
+- **Tarefas:** lista do dia salva no computador. Um horário no fim do texto ("Reunião 15:00") vira lembrete, e as tarefas com horário aparecem primeiro.
+- **Pomodoro:** ciclos de foco e pausa com iniciar, pausar e reiniciar, e o total de foco do dia. As durações ficam nas configurações.
+- **Água:** meta diária, "+1 copo", desfazer e um lembrete a cada intervalo configurável, nunca entre 22h e 8h e só até bater a meta.
+- **Avisos no notch:** lembretes de tarefas, fim do foco ou da pausa e o lembrete de água aparecem no próprio notch por 8 segundos, mesmo com ele recolhido; clicar no aviso abre a página de onde ele veio.
 
 ## [v0.3.0] - 2026-12-01
 ### Added
