@@ -14,6 +14,7 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Fluxo de branches:** o trabalho do dia a dia passa a ser integrado na branch `develop`; a `main` só recebe Pull Requests de release (`develop` → `main`).
 
 ### Fixed
+- **Capas de álbuns:** a capa da faixa atual agora é lida do GSMTC e exibida nos modos compacto e expandido. Ela fica em cache por faixa, para não reler a imagem a cada consulta, e imagens acima de 2 MB são ignoradas.
 - **Correção das notas da v0.1.0:** duas funcionalidades listadas na v0.1.0 não estavam de fato ativas naquela versão:
   - *Capas de Álbuns Reais (Artwork):* `get_media_info` sempre retorna `thumbnail_base64: None`, então a capa do álbum nunca é exibida.
   - *Click-through Inteligente:* o comando `set_ignore_cursor_events` existe, mas nunca é acionado, então a janela continua capturando cliques fora da pílula.
