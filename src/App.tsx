@@ -9,6 +9,7 @@ import {
   Battery,
   BatteryCharging,
   X,
+  Settings as SettingsIcon,
   Volume1,
   Volume2,
   VolumeX,
@@ -262,6 +263,12 @@ export default function App() {
     go("close");
   };
 
+  const onOpenSettings = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (IN_TAURI) invoke("open_settings").catch(console.error);
+    else window.open("?view=settings", "_blank"); // modo demo no navegador
+  };
+
   // No app: o Rust acompanha o cursor (a janela ignora o mouse fora do notch) e avisa por evento.
   // No navegador: a mesma regra, calculada aqui.
   useEffect(() => {
@@ -454,9 +461,19 @@ export default function App() {
               <span>{systemStatus.battery_percent}%</span>
             </div>
           )}
-          <button className="ctrl-btn close-btn" onClick={onClose} aria-label="Fechar" title="Fechar">
-            <X size={16} />
-          </button>
+          <div className="hdr-actions">
+            <button
+              className="ctrl-btn hdr-btn"
+              onClick={onOpenSettings}
+              aria-label="Configurações"
+              title="Configurações"
+            >
+              <SettingsIcon size={15} />
+            </button>
+            <button className="ctrl-btn hdr-btn" onClick={onClose} aria-label="Fechar" title="Fechar">
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
         <div className="lay ctl" ref={(el) => void (layRefs.current[1] = el)}>
