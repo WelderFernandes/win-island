@@ -12,8 +12,8 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Testes automatizados:** Vitest para a geometria do notch (`npm test`) e testes unitários em Rust para a área sensível ao cursor, a conversão para px lógicos, a centralização com escala e a capa do álbum (`cargo test`).
 
 ### Changed
-- **Notch no lugar da pílula:** forma desenhada em SVG com "orelhas" côncavas que se fundem à borda da tela; raio e orelhas crescem com a altura. Fechado com mídia, mostra só a capa e o equalizador (~160 px); o título aparece ao abrir.
-- **Abre no hover:** o notch abre 150 ms após o cursor entrar (mola k=300, d=25.6) e fecha na hora ao sair (k=420, d=32.8). A capa desliza da pílula para o player e o conteúdo entra com desfoque. O clique para expandir e o botão "Fechar" foram removidos.
+- **Notch no lugar da pílula:** forma desenhada em SVG com "orelhas" côncavas que se fundem à borda da tela; raio e orelhas crescem com a altura.
+- **Três estágios no notch:** em descanso mostra só a capa e o equalizador (~160 px); 150 ms após o cursor entrar, cresce para o modo compacto com o título (~300 px); um clique expande o player com os controles. Ao sair com o mouse, volta ao descanso. Molas: abrir k=300, d=25.6; fechar k=420, d=32.8. A capa desliza da pílula para o player e o conteúdo entra com desfoque. O botão "Fechar" foi removido.
 - **Fluxo de branches:** o trabalho do dia a dia passa a ser integrado na branch `develop`; a `main` só recebe Pull Requests de release (`develop` → `main`).
 
 ### Fixed
