@@ -1,10 +1,19 @@
 // Estado das páginas de produtividade e seus lembretes. Vive no App (não na página),
 // para os lembretes funcionarem mesmo com o notch fechado.
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { PageId } from "./pages";
 import { useStoredState } from "./storage";
-import { addTodo, dueTodos, markNotified, pruneOld, removeTodo, toggleTodo, type Todo } from "./todo";
+import {
+  initialPomodoro,
+  pausePomodoro,
+  resetPomodoro,
+  startPomodoro,
+  tickPomodoro,
+  type PomodoroDurations,
+  type PomodoroState,
+} from "./pomodoro";
+import { addTodo, dayKey, dueTodos, markNotified, pruneOld, removeTodo, toggleTodo, type Todo } from "./todo";
 
 export type Notify = (text: string, page?: PageId) => void;
 
@@ -44,5 +53,54 @@ export function useTodos(notify: Notify): TodosApi {
     add: useCallback((input: string) => setTodos((list) => addTodo(list, input, new Date())), [setTodos]),
     toggle: useCallback((id: string) => setTodos((list) => toggleTodo(list, id)), [setTodos]),
     remove: useCallback((id: string) => setTodos((list) => removeTodo(list, id)), [setTodos]),
+  };
+}
+
+export interface PomodoroApi {
+  state: PomodoroState;
+  start: () => void;
+  pause: () => void;
+  reset: () => void;
+}
+
+/**
+ * Pomodoro salvo no computador. Enquanto roda, confere 1x/s se o ciclo acabou e avisa no
+ * notch; sem mudança, o setState devolve o mesmo objeto e nada é redesenhado.
+ */
+export function usePomodoro(durations: PomodoroDurations, notify: Notify): PomodoroApi {
+  const [state, setState] = useStoredState<PomodoroState>("pomodoro", initialPomodoro(durations));
+  const { focusMin, breakMin } = durations;
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  // durações novas nas configurações: valem já se o timer estiver parado (senão, no próximo
+  // ciclo). Não roda ao abrir o app, para não perder um ciclo pausado no meio.
+  const lastDurations = useRef(`${focusMin}/${breakMin}`);
+  useEffect(() => {
+    const key = `${focusMin}/${breakMin}`;
+    if (key === lastDurations.current) return;
+    lastDurations.current = key;
+    setState((p) => (p.running ? p : resetPomodoro(p, { focusMin, breakMin })));
+  }, [focusMin, breakMin, setState]);
+
+  // o aviso sai fora do setState: o React pode chamar a função de atualização duas vezes
+  useEffect(() => {
+    if (!state.running) return;
+    const id = window.setInterval(() => {
+      const r = tickPomodoro(stateRef.current, Date.now(), { focusMin, breakMin }, dayKey(new Date()));
+      if (r.state === stateRef.current) return;
+      setState(r.state);
+      if (r.finished === "focus") notify("🍅 Foco concluído — hora da pausa", "timer");
+      if (r.finished === "break") notify("☕ Pausa encerrada — de volta ao foco", "timer");
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [state.running, focusMin, breakMin, notify, setState]);
+
+  return {
+    state,
+    start: useCallback(() => setState((p) => startPomodoro(p, Date.now())), [setState]),
+    pause: useCallback(() => setState((p) => pausePomodoro(p, Date.now())), [setState]),
+    reset: useCallback(() => setState((p) => resetPomodoro(p, { focusMin, breakMin })), [setState, focusMin, breakMin]),
   };
 }

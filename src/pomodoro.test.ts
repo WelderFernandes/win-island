@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { initialPomodoro, pausePomodoro, remainingMs, resetPomodoro, startPomodoro, tickPomodoro } from "./pomodoro";
+import {
+  formatFocus,
+  formatTimer,
+  initialPomodoro,
+  pausePomodoro,
+  remainingMs,
+  resetPomodoro,
+  startPomodoro,
+  tickPomodoro,
+} from "./pomodoro";
 
 const MIN = 60_000;
 const DUR = { focusMin: 25, breakMin: 5 };
@@ -48,5 +57,21 @@ describe("pomodoro", () => {
     const p = resetPomodoro(startPomodoro(initialPomodoro(DUR), 0), DUR);
     expect(p.running).toBe(false);
     expect(remainingMs(p, 99 * MIN)).toBe(25 * MIN);
+  });
+});
+
+describe("formatFocus", () => {
+  it("mostra minutos, e horas a partir de 60 min", () => {
+    expect(formatFocus(0)).toBe("0 min");
+    expect(formatFocus(25 * MIN)).toBe("25 min");
+    expect(formatFocus(65 * MIN)).toBe("1 h 05 min");
+  });
+});
+
+describe("formatTimer", () => {
+  it("mostra m:ss arredondando para cima", () => {
+    expect(formatTimer(25 * MIN)).toBe("25:00");
+    expect(formatTimer(59_001)).toBe("1:00");
+    expect(formatTimer(0)).toBe("0:00");
   });
 });
