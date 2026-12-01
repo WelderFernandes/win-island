@@ -25,6 +25,8 @@ import {
   type MediaLike,
 } from "./player";
 import { listen } from "@tauri-apps/api/event";
+import { formatClock, formatDate, useClock } from "./clock";
+import { useSettings } from "./settings";
 import {
   CLOSED_MEDIA,
   CLOSE_SPRING,
@@ -84,6 +86,8 @@ export default function App() {
       ? { title: "Nenhuma mídia", artist: "Windows Media", is_playing: false, has_media: false, thumbnail_base64: null }
       : DEMO_MEDIA,
   );
+  const settings = useSettings();
+  const now = useClock(settings.show_clock);
   const [systemStatus, setSystemStatus] = useState<SystemStatusInfo>({
     battery_percent: 100,
     is_charging: true,
@@ -366,8 +370,9 @@ export default function App() {
       <div className="clip" ref={clipRef}>
         {/* descanso: capa (no .hero) + equalizador; compacto: + título */}
         <div className="pill" ref={pillRef}>
-          <span className="pill-title" ref={titleRef}>
-            {mediaInfo.has_media ? mediaInfo.title : "Nenhuma mídia"}
+          <span className="pill-info" ref={titleRef}>
+            <span className="pill-title">{mediaInfo.has_media ? mediaInfo.title : "Nenhuma mídia"}</span>
+            {settings.show_clock && <span className="pill-time">{formatClock(now)}</span>}
           </span>
           {mediaInfo.has_media && (
             <div className="eq">
@@ -387,6 +392,12 @@ export default function App() {
         </div>
 
         {/* aberto: cabeçalho e controles */}
+        {settings.show_clock && (
+          <div className="lay datebar" ref={(el) => void (layRefs.current[2] = el)}>
+            {formatDate(now)} · {formatClock(now)}
+          </div>
+        )}
+
         <div className="lay hdr" ref={(el) => void (layRefs.current[0] = el)}>
           <div className="track">
             <span className="track-title">{mediaInfo.title}</span>
