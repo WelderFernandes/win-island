@@ -56,20 +56,22 @@ Este repositório adota o padrão **[Conventional Commits](https://www.conventio
 
 O projeto conta com automação via **GitHub Actions** (`.github/workflows/release.yml`).
 
+O trabalho do dia a dia vai para a branch `develop`; a `main` só recebe PRs de release (veja o [CONTRIBUTING.md](CONTRIBUTING.md)).
+
 Para gerar uma nova versão oficial:
-1. Atualize a versão no `package.json` e no `src-tauri/tauri.conf.json`.
-2. Gere um commit de versão:
+1. Em `develop`, atualize a versão no `package.json`, `src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml`, e promova o `[Unreleased]` do `CHANGELOG.md` para `[vX.Y.Z]`:
    ```powershell
    git commit -m "chore(release): bump v0.1.0"
    ```
-3. Crie e envie a tag semântica:
+2. Abra um Pull Request de release **`develop` → `main`** e faça o merge após o CI passar.
+3. Na `main` atualizada, crie e envie a tag semântica:
    ```powershell
    git tag v0.1.0
-   git push origin main --tags
+   git push origin v0.1.0
    ```
 4. O GitHub Actions iniciará automaticamente o pipeline que compila o instalador (`.msi` / `.exe`) e publica a **GitHub Release** com o changelog gerado automaticamente, junto de um `SHA256SUMS.txt` com os hashes dos instaladores.
 
-Todo Pull Request e push na `main` passam pelo workflow de CI (`.github/workflows/ci.yml`): type-check, testes, `cargo fmt`, `cargo clippy` e `cargo test`.
+Todo Pull Request e todo push em `develop` e `main` passam pelo workflow de CI (`.github/workflows/ci.yml`): type-check, testes, `cargo fmt`, `cargo clippy` e `cargo test`.
 
 ---
 
