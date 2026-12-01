@@ -1,6 +1,7 @@
 mod media_art;
 mod source_app;
 mod timeline;
+mod tray;
 mod volume;
 
 use serde::{Deserialize, Serialize};
@@ -473,6 +474,10 @@ fn setup_window_overlay(window: &tauri::WebviewWindow) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .manage(HotState::default())
         .invoke_handler(tauri::generate_handler![
             get_media_info,
@@ -495,6 +500,7 @@ pub fn run() {
             }
             #[cfg(windows)]
             watch_cursor(app.handle().clone());
+            tray::setup(app)?;
             Ok(())
         })
         .run(tauri::generate_context!())
