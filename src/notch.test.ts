@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { CLOSED_IDLE, CLOSED_MEDIA, CX, OPEN, hotRect, notchPath, sizeAt } from "./notch";
+import {
+  CLOSED_IDLE,
+  CLOSED_MEDIA,
+  COMPACT_IDLE,
+  COMPACT_MEDIA,
+  CX,
+  OPEN,
+  hotRect,
+  nextStage,
+  notchPath,
+  sizeAt,
+  stageSize,
+} from "./notch";
 
 /** Extrai os comandos do path para conferir pontos sem depender da formatação. */
 const nums = (d: string) => d.match(/-?\d+(\.\d+)?/g)!.map(Number);
@@ -65,6 +77,50 @@ describe("CLOSED_MEDIA", () => {
     const pillWidth = CLOSED_MEDIA.w - 44; // mesma conta do draw() em App.tsx
     const eqWidth = 5 * 3 + 4 * 2.5; // 5 barras de 3 px com gap de 2.5 px
     expect(pillWidth).toBeGreaterThanOrEqual(eqWidth);
+  });
+});
+
+describe("nextStage (descanso → compacto no hover → expandido no clique)", () => {
+  it("hover leva do descanso ao compacto", () => {
+    expect(nextStage("rest", "enter")).toBe("compact");
+  });
+
+  it("hover não rebaixa quem já está expandido", () => {
+    expect(nextStage("expanded", "enter")).toBe("expanded");
+    expect(nextStage("compact", "enter")).toBe("compact");
+  });
+
+  it("clique expande a partir do compacto ou do descanso", () => {
+    expect(nextStage("compact", "click")).toBe("expanded");
+    expect(nextStage("rest", "click")).toBe("expanded");
+    expect(nextStage("expanded", "click")).toBe("expanded");
+  });
+
+  it("sair com o mouse volta sempre ao descanso", () => {
+    expect(nextStage("compact", "leave")).toBe("rest");
+    expect(nextStage("expanded", "leave")).toBe("rest");
+    expect(nextStage("rest", "leave")).toBe("rest");
+  });
+});
+
+describe("stageSize", () => {
+  it("cresce do descanso ao compacto e ao expandido", () => {
+    for (const media of [true, false]) {
+      const rest = stageSize("rest", media);
+      const compact = stageSize("compact", media);
+      const open = stageSize("expanded", media);
+      expect(compact.w).toBeGreaterThan(rest.w);
+      expect(open.w).toBeGreaterThan(compact.w);
+      expect(open.h).toBeGreaterThan(compact.h);
+    }
+  });
+
+  it("usa os tamanhos de mídia só quando há mídia", () => {
+    expect(stageSize("rest", true)).toEqual(CLOSED_MEDIA);
+    expect(stageSize("rest", false)).toEqual(CLOSED_IDLE);
+    expect(stageSize("compact", true)).toEqual(COMPACT_MEDIA);
+    expect(stageSize("compact", false)).toEqual(COMPACT_IDLE);
+    expect(stageSize("expanded", true)).toEqual(OPEN);
   });
 });
 

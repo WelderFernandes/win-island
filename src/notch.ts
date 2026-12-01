@@ -5,9 +5,36 @@
 export const WIN_W = 640; // largura lógica da janela (tauri.conf.json)
 export const CX = WIN_W / 2;
 
-export const OPEN = { w: 520, h: 172 };
-export const CLOSED_MEDIA = { w: 160, h: 34 }; // só capa + equalizador; o título aparece no hover
-export const CLOSED_IDLE = { w: 150, h: 30 };
+export type Size = { w: number; h: number };
+
+export const OPEN: Size = { w: 520, h: 172 };
+// descanso: só capa + equalizador (ou um traço, sem mídia)
+export const CLOSED_MEDIA: Size = { w: 160, h: 34 };
+export const CLOSED_IDLE: Size = { w: 150, h: 30 };
+// compacto (hover): ganha espaço para o título
+export const COMPACT_MEDIA: Size = { w: 300, h: 34 };
+export const COMPACT_IDLE: Size = { w: 220, h: 34 };
+
+/** Os 3 estágios: descanso → compacto (hover) → expandido (clique). */
+export type Stage = "rest" | "compact" | "expanded";
+export type StageEvent = "enter" | "leave" | "click";
+
+export function nextStage(stage: Stage, event: StageEvent): Stage {
+  switch (event) {
+    case "enter":
+      return stage === "rest" ? "compact" : stage;
+    case "click":
+      return "expanded";
+    case "leave":
+      return "rest";
+  }
+}
+
+export function stageSize(stage: Stage, hasMedia: boolean): Size {
+  if (stage === "expanded") return OPEN;
+  if (stage === "compact") return hasMedia ? COMPACT_MEDIA : COMPACT_IDLE;
+  return hasMedia ? CLOSED_MEDIA : CLOSED_IDLE;
+}
 
 // Molas (massa 1): abrir é um pouco mais solto que fechar.
 export const OPEN_SPRING = { stiffness: 300, damping: 25.6 }; // ζ ≈ 0.74
