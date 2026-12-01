@@ -9,12 +9,17 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **CI de Pull Requests:** workflow `ci.yml` que roda `tsc --noEmit`, testes do frontend, `cargo fmt --check`, `cargo clippy -D warnings` e `cargo test` em `windows-latest`.
 - **Checksums dos instaladores:** cada release passa a publicar `SHA256SUMS.txt` com os hashes SHA-256 dos instaladores `.msi` e `.exe`.
 - **Governança do projeto:** licença Apache 2.0 (`LICENSE`), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md`, templates de issue e de Pull Request e badges no README.
+- **Testes automatizados:** Vitest para a geometria do notch (`npm test`) e testes unitários em Rust para a área sensível ao cursor, a conversão para px lógicos, a centralização com escala e a capa do álbum (`cargo test`).
 
 ### Changed
+- **Notch no lugar da pílula:** forma desenhada em SVG com "orelhas" côncavas que se fundem à borda da tela; raio e orelhas crescem com a altura.
+- **Abre no hover:** o notch abre 150 ms após o cursor entrar (mola k=300, d=25.6) e fecha na hora ao sair (k=420, d=32.8). A capa desliza da pílula para o player e o conteúdo entra com desfoque. O clique para expandir e o botão "Fechar" foram removidos.
 - **Fluxo de branches:** o trabalho do dia a dia passa a ser integrado na branch `develop`; a `main` só recebe Pull Requests de release (`develop` → `main`).
 
 ### Fixed
-- **Capas de álbuns:** a capa da faixa atual agora é lida do GSMTC e exibida nos modos compacto e expandido. Ela fica em cache por faixa, para não reler a imagem a cada consulta, e imagens acima de 2 MB são ignoradas.
+- **Capas de álbuns:** a capa da faixa atual agora é lida do GSMTC e exibida no notch fechado e no player aberto. Ela fica em cache por faixa, para não reler a imagem a cada consulta, e imagens acima de 2 MB são ignoradas.
+- **Click-through de verdade:** o Rust acompanha o cursor e só aceita cliques sobre o notch; fora dele, a janela deixa os cliques passarem (antes `set_ignore_cursor_events` nunca era chamado).
+- **Escala do Windows (DPI):** a janela usa tamanho lógico e é centralizada no monitor principal, então o painel aberto não é mais cortado com escala acima de 100 %.
 - **Correção das notas da v0.1.0:** duas funcionalidades listadas na v0.1.0 não estavam de fato ativas naquela versão:
   - *Capas de Álbuns Reais (Artwork):* `get_media_info` sempre retorna `thumbnail_base64: None`, então a capa do álbum nunca é exibida.
   - *Click-through Inteligente:* o comando `set_ignore_cursor_events` existe, mas nunca é acionado, então a janela continua capturando cliques fora da pílula.
