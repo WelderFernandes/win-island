@@ -75,6 +75,13 @@ Todo Pull Request e todo push em `develop` e `main` passam pelo workflow de CI (
 
 ---
 
+## 🔒 Privacidade
+
+- Sem conta, sem rastreamento e sem analytics. As preferências ficam em `settings.json`, na pasta de configuração do app no seu computador.
+- A única chamada externa é a busca de **letras sincronizadas** no [LRCLIB](https://lrclib.net): são enviados só o título, o artista e a duração da faixa. Dá para desligar em **Configurações → Letras sincronizadas**.
+
+---
+
 ## 🤝 Contribuindo
 
 Leia o [CONTRIBUTING.md](CONTRIBUTING.md) e o [Código de Conduta](CODE_OF_CONDUCT.md). Vulnerabilidades devem ser reportadas conforme o [SECURITY.md](SECURITY.md).
