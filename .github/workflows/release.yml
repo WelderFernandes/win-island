@@ -41,7 +41,10 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: 'win-island ${{ github.ref_name }}'
           releaseBody: 'Veja as alterações no [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).'
-          releaseDraft: false
+          # O repositório usa releases imutáveis: depois de publicada, uma release não aceita
+          # novos arquivos. Por isso ela nasce como rascunho, recebe instaladores e checksums,
+          # e só é publicada no último passo. Se algo falhar antes, nada fica publicado.
+          releaseDraft: true
           prerelease: false
 
       - name: Generate and upload SHA256 checksums
@@ -49,7 +52,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ARTIFACT_PATHS: ${{ steps.tauri.outputs.artifactPaths }}
-          TAG_NAME: ${{ github.ref_name }}
+          RELEASE_ID: ${{ steps.tauri.outputs.releaseId }}
           REPO: ${{ github.repository }}
         run: |
           $installers = $env:ARTIFACT_PATHS | ConvertFrom-Json |
@@ -61,4 +64,16 @@ jobs:
           }
           $checksums | Set-Content -Encoding utf8NoBOM -Path SHA256SUMS.txt
           Get-Content SHA256SUMS.txt
-          gh release upload $env:TAG_NAME SHA256SUMS.txt --clobber --repo $env:REPO
+          # Upload pelo id: rascunhos não são encontrados pela busca por tag.
+          Invoke-RestMethod -Method Post `
+            -Uri "https://uploads.github.com/repos/$env:REPO/releases/$env:RELEASE_ID/assets?name=SHA256SUMS.txt" `
+            -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' } `
+            -ContentType 'text/plain' -InFile SHA256SUMS.txt | Out-Null
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ steps.tauri.outputs.releaseId }}
+          REPO: ${{ github.repository }}
+        run: gh api --method PATCH "repos/$env:REPO/releases/$env:RELEASE_ID" -F draft=false --jq '.html_url'
