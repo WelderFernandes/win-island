@@ -96,10 +96,19 @@ describe("nextStage (descanso → compacto no hover → expandido no clique)", (
     expect(nextStage("expanded", "click")).toBe("expanded");
   });
 
-  it("sair com o mouse volta sempre ao descanso", () => {
+  it("sair com o mouse volta do compacto ao descanso", () => {
     expect(nextStage("compact", "leave")).toBe("rest");
-    expect(nextStage("expanded", "leave")).toBe("rest");
     expect(nextStage("rest", "leave")).toBe("rest");
+  });
+
+  it("o expandido não fecha sozinho quando o mouse sai", () => {
+    expect(nextStage("expanded", "leave")).toBe("expanded");
+  });
+
+  it("o botão de fechar leva qualquer estágio ao descanso", () => {
+    expect(nextStage("expanded", "close")).toBe("rest");
+    expect(nextStage("compact", "close")).toBe("rest");
+    expect(nextStage("rest", "close")).toBe("rest");
   });
 });
 

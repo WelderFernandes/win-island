@@ -5,6 +5,8 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e este projeto segue [Semantic Versioning (SemVer)](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
+### Changed
+- **Player expandido fica aberto:** o terceiro estágio não fecha mais quando o mouse sai do notch; ele fecha pelo novo botão "Fechar" (X) no canto superior direito, voltando ao descanso. O descanso e o compacto continuam respondendo ao hover.
 
 ## [v0.2.1] - 2026-12-01
 ### Fixed

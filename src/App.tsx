@@ -8,6 +8,7 @@ import {
   Music,
   Battery,
   BatteryCharging,
+  X,
   Volume1,
   Volume2,
   VolumeX,
@@ -212,6 +213,11 @@ export default function App() {
     if (stageRef.current !== "rest") go("click");
   };
 
+  const onClose = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    go("close");
+  };
+
   // No app: o Rust acompanha o cursor (a janela ignora o mouse fora do notch) e avisa por evento.
   // No navegador: a mesma regra, calculada aqui.
   useEffect(() => {
@@ -359,6 +365,9 @@ export default function App() {
               <span>{systemStatus.battery_percent}%</span>
             </div>
           )}
+          <button className="ctrl-btn close-btn" onClick={onClose} aria-label="Fechar" title="Fechar">
+            <X size={16} />
+          </button>
         </div>
 
         <div className="lay ctl" ref={(el) => void (layRefs.current[1] = el)}>

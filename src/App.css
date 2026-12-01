@@ -143,6 +143,21 @@ body,
   padding-top: 6px;
 }
 
+/* fechar: canto superior direito do player, discreto até o hover */
+.close-btn {
+  align-self: flex-start;
+  margin: 2px -8px 0 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  opacity: 0.55;
+}
+
+.close-btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .ctl {
   top: 112px;
   padding: 0 22px;

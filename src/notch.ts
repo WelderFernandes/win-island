@@ -15,9 +15,12 @@ export const CLOSED_IDLE: Size = { w: 150, h: 30 };
 export const COMPACT_MEDIA: Size = { w: 300, h: 34 };
 export const COMPACT_IDLE: Size = { w: 220, h: 34 };
 
-/** Os 3 estágios: descanso → compacto (hover) → expandido (clique). */
+/**
+ * Os 3 estágios: descanso → compacto (hover) → expandido (clique).
+ * O expandido fica aberto mesmo com o mouse fora; só fecha pelo botão de fechar.
+ */
 export type Stage = "rest" | "compact" | "expanded";
-export type StageEvent = "enter" | "leave" | "click";
+export type StageEvent = "enter" | "leave" | "click" | "close";
 
 export function nextStage(stage: Stage, event: StageEvent): Stage {
   switch (event) {
@@ -26,6 +29,8 @@ export function nextStage(stage: Stage, event: StageEvent): Stage {
     case "click":
       return "expanded";
     case "leave":
+      return stage === "expanded" ? "expanded" : "rest";
+    case "close":
       return "rest";
   }
 }
