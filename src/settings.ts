@@ -10,6 +10,36 @@ export interface Settings {
   show_lyrics: boolean;
   lyrics_in_notch: boolean;
   art_colors: boolean;
+  /** Páginas do notch expandido, em ordem (normalizar com normalizePages). */
+  pages: string[];
+  water_goal_ml: number;
+  water_cup_ml: number;
+  /** Minutos entre lembretes de água (0 = desligado). */
+  water_reminder_min: number;
+  pomodoro_focus_min: number;
+  pomodoro_break_min: number;
+}
+
+/** Chaves das opções liga/desliga. */
+export type BoolSetting = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
+
+/** Limites dos campos numéricos, para valores digitados fora da faixa. */
+export const NUMBER_LIMITS = {
+  water_goal_ml: [250, 6000],
+  water_cup_ml: [50, 1000],
+  water_reminder_min: [0, 240],
+  pomodoro_focus_min: [1, 120],
+  pomodoro_break_min: [1, 60],
+} as const;
+
+export type NumberSetting = keyof typeof NUMBER_LIMITS;
+
+/** Converte o texto digitado num inteiro dentro dos limites; inválido → null. */
+export function clampSetting(key: NumberSetting, text: string): number | null {
+  const n = Number.parseInt(text, 10);
+  if (!Number.isFinite(n)) return null;
+  const [min, max] = NUMBER_LIMITS[key];
+  return Math.min(max, Math.max(min, n));
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -18,6 +48,12 @@ export const DEFAULT_SETTINGS: Settings = {
   show_lyrics: true,
   lyrics_in_notch: false,
   art_colors: true,
+  pages: ["music", "todo", "timer", "water"],
+  water_goal_ml: 2000,
+  water_cup_ml: 250,
+  water_reminder_min: 60,
+  pomodoro_focus_min: 25,
+  pomodoro_break_min: 5,
 };
 
 export const SETTINGS_CHANGED = "settings-changed";
