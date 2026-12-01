@@ -1,5 +1,9 @@
 # win-island 🏝️
 
+[![CI](https://github.com/WelderFernandes/win-island/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/WelderFernandes/win-island/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/WelderFernandes/win-island?sort=semver)](https://github.com/WelderFernandes/win-island/releases/latest)
+[![Licença](https://img.shields.io/github/license/WelderFernandes/win-island)](LICENSE)
+
 Dynamic Island fluida, moderna e reativa no estilo macOS/iOS, construída nativamente para o Windows 11 utilizando **Tauri v2**, **Rust** e **React + TypeScript + Framer Motion**.
 
 ---
@@ -63,4 +67,18 @@ Para gerar uma nova versão oficial:
    git tag v0.1.0
    git push origin main --tags
    ```
-4. O GitHub Actions iniciará automaticamente o pipeline que compila o instalador (`.msi` / `.exe`) e publica a **GitHub Release** com o changelog gerado automaticamente.
+4. O GitHub Actions iniciará automaticamente o pipeline que compila o instalador (`.msi` / `.exe`) e publica a **GitHub Release** com o changelog gerado automaticamente, junto de um `SHA256SUMS.txt` com os hashes dos instaladores.
+
+Todo Pull Request e push na `main` passam pelo workflow de CI (`.github/workflows/ci.yml`): type-check, testes, `cargo fmt`, `cargo clippy` e `cargo test`.
+
+---
+
+## 🤝 Contribuindo
+
+Leia o [CONTRIBUTING.md](CONTRIBUTING.md) e o [Código de Conduta](CODE_OF_CONDUCT.md). Vulnerabilidades devem ser reportadas conforme o [SECURITY.md](SECURITY.md).
+
+---
+
+## 📄 Licença
+
+Distribuído sob a licença [Apache 2.0](LICENSE).
