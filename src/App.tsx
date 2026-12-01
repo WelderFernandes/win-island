@@ -26,6 +26,7 @@ import {
 } from "./player";
 import { listen } from "@tauri-apps/api/event";
 import { formatClock, formatDate, useClock } from "./clock";
+import { useAccent } from "./accent";
 import { useSettings } from "./settings";
 import {
   CLOSED_MEDIA,
@@ -70,12 +71,21 @@ const IN_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in windo
 const REDUCED = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Fora do Tauri (vite no navegador) os comandos nativos não existem: mostra dados de exemplo.
+// Capa de exemplo: gradiente quente, para a demo também mostrar as cores da capa.
+const DEMO_COVER =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs><linearGradient id="g" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#ff7a3d"/><stop offset="1" stop-color="#c2185b"/></linearGradient></defs>' +
+      '<rect width="64" height="64" fill="url(#g)"/></svg>',
+  );
+
 const DEMO_MEDIA: MediaSessionInfo = {
   title: "Faixa de exemplo",
   artist: "Artista",
   is_playing: true,
   has_media: true,
-  thumbnail_base64: null,
+  thumbnail_base64: DEMO_COVER,
   position_ms: 72_000,
   duration_ms: 214_000,
 };
@@ -88,6 +98,7 @@ export default function App() {
   );
   const settings = useSettings();
   const now = useClock(settings.show_clock);
+  const accent = useAccent(mediaInfo.thumbnail_base64, settings.art_colors);
   const [systemStatus, setSystemStatus] = useState<SystemStatusInfo>({
     battery_percent: 100,
     is_charging: true,
@@ -362,12 +373,18 @@ export default function App() {
   );
 
   return (
-    <div className="stage" onClick={onStageClick}>
+    <div
+      className="stage"
+      onClick={onStageClick}
+      style={accent ? ({ "--accent": accent } as React.CSSProperties) : undefined}
+    >
       <svg className="shape" width="100%" height="100%" aria-hidden="true">
         <path ref={pathRef} />
       </svg>
 
       <div className="clip" ref={clipRef}>
+        {accent && <div className="lay glow" ref={(el) => void (layRefs.current[3] = el)} />}
+
         {/* descanso: capa (no .hero) + equalizador; compacto: + título */}
         <div className="pill" ref={pillRef}>
           <span className="pill-info" ref={titleRef}>
