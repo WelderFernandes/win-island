@@ -1,4 +1,5 @@
 mod media_art;
+mod source_app;
 mod timeline;
 
 use serde::{Deserialize, Serialize};
@@ -255,6 +256,36 @@ async fn seek(_position_ms: u64) -> Result<bool, String> {
     Ok(false)
 }
 
+/// Traz para a frente o app que está tocando (Spotify, navegador...).
+#[cfg(windows)]
+#[tauri::command]
+async fn open_source_app() -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let Some(session) = current_media_session() else {
+            return Ok(false);
+        };
+        let aumid = session
+            .SourceAppUserModelId()
+            .map(|s| s.to_string())
+            .unwrap_or_default();
+        let title = session
+            .TryGetMediaPropertiesAsync()
+            .and_then(|op| op.get())
+            .and_then(|p| p.Title())
+            .map(|s| s.to_string())
+            .unwrap_or_default();
+        Ok(source_app::bring_to_front(&aumid, &title))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+async fn open_source_app() -> Result<bool, String> {
+    Ok(false)
+}
+
 #[tauri::command]
 fn set_ignore_cursor_events(app: tauri::AppHandle, ignore: bool) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
@@ -404,7 +435,8 @@ pub fn run() {
             skip_previous,
             set_ignore_cursor_events,
             set_hot_rect,
-            seek
+            seek,
+            open_source_app
         ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
