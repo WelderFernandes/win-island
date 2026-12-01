@@ -37,6 +37,7 @@ import {
   COMPACT_MEDIA,
   HOVER_DELAY_MS,
   LYRICS_REST,
+  lyricRestWidth,
   MINI,
   OPEN_SPRING,
   clamp,
@@ -93,6 +94,16 @@ const DEMO_MEDIA: MediaSessionInfo = {
   duration_ms: 214_000,
 };
 
+// Mede a largura de uma linha da letra com a mesma fonte do notch (.pill + .pill-lyric-line).
+const LYRIC_FONT = '600 12.5px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
+let measureCtx: CanvasRenderingContext2D | null = null;
+function measureLyric(text: string): number {
+  measureCtx ??= document.createElement("canvas").getContext("2d");
+  if (!measureCtx) return 0;
+  measureCtx.font = LYRIC_FONT;
+  return Math.ceil(measureCtx.measureText(text).width);
+}
+
 export default function App() {
   const [mediaInfo, setMediaInfo] = useState<MediaSessionInfo>(
     IN_TAURI
@@ -127,6 +138,10 @@ export default function App() {
   // letra no notch: tocando e com letra encontrada, o descanso se alarga (lw: 0 → 1)
   const notchLyric = settings.show_lyrics && settings.lyrics_in_notch && mode === "playing" && lyrics !== null;
   const lw = useMotionValue(notchLyric ? 1 : 0);
+  // largura do notch com letra, que acompanha a linha atual (animada com mola)
+  const lyw = useMotionValue(LYRICS_REST.w);
+  const lyricWidthRef = useRef(LYRICS_REST.w);
+  const animLyw = useRef<AnimationPlaybackControls | null>(null);
   const notchLyricRef = useRef(notchLyric);
   notchLyricRef.current = notchLyric;
 
@@ -146,7 +161,7 @@ export default function App() {
     const media = modeRef.current !== "idle";
     const lwv = clamp(lw.get(), 0, 1.1);
     const base = { w: lerp(MINI.w, CLOSED_MEDIA.w, mv), h: lerp(MINI.h, CLOSED_MEDIA.h, mv) };
-    const rest = { w: lerp(base.w, LYRICS_REST.w, lwv), h: lerp(base.h, LYRICS_REST.h, lwv) };
+    const rest = { w: lerp(base.w, lyw.get(), lwv), h: lerp(base.h, LYRICS_REST.h, lwv) };
     const compact = media ? COMPACT_MEDIA : COMPACT_IDLE;
     const closed = { w: lerp(rest.w, compact.w, kv), h: lerp(rest.h, compact.h, kv) };
     // capa e equalizador: visíveis no descanso só tocando; no entalhe aparecem ao crescer no hover
@@ -195,12 +210,13 @@ export default function App() {
       st.opacity = ho.toFixed(3);
       st.visibility = ho > 0.001 ? "visible" : "hidden";
     }
-  }, [o, k, m, lw]);
+  }, [o, k, m, lw, lyw]);
 
   useEffect(() => o.on("change", draw), [o, draw]);
   useEffect(() => k.on("change", draw), [k, draw]);
   useEffect(() => m.on("change", draw), [m, draw]);
   useEffect(() => lw.on("change", draw), [lw, draw]);
+  useEffect(() => lyw.on("change", draw), [lyw, draw]);
   useEffect(draw, [draw, mode]);
 
   // ---- estágios: descanso → compacto (hover) → expandido (clique) -----------------------------
@@ -214,7 +230,7 @@ export default function App() {
   const animLw = useRef<AnimationPlaybackControls | null>(null);
 
   const stageHotRect = useCallback(
-    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, modeRef.current, notchLyricRef.current)),
+    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, modeRef.current, notchLyricRef.current ? lyricWidthRef.current : null)),
     [],
   );
 
@@ -414,6 +430,20 @@ export default function App() {
     stage === "expanded" || (notchLyric && stage === "rest"),
   );
   const lyricLine = lyrics && lyricIndex >= 0 ? lyrics[lyricIndex].text : "";
+  const notchLyricText = lyricLine || "♪";
+
+  // A largura do notch com letra segue a linha atual, para a letra não ser cortada.
+  useEffect(() => {
+    if (!notchLyric) return;
+    const width = lyricRestWidth(measureLyric(notchLyricText));
+    if (width === lyricWidthRef.current) return;
+    lyricWidthRef.current = width;
+    animLyw.current?.stop();
+    animLyw.current = REDUCED
+      ? (lyw.jump(width), null)
+      : animate(lyw, width, { type: "spring", ...OPEN_SPRING, mass: 1, restDelta: 0.5 });
+    sendHotRect(stageRef.current);
+  }, [notchLyric, notchLyricText, lyw, sendHotRect]);
 
   const cover = mediaInfo.thumbnail_base64 ? (
     <img src={mediaInfo.thumbnail_base64} alt="" />
@@ -444,7 +474,7 @@ export default function App() {
             {notchLyric && (
               <span className="pill-lyric" ref={lyricRef}>
                 <span className="pill-lyric-line" key={lyricIndex}>
-                  {lyricLine || "♪"}
+                  {notchLyricText}
                 </span>
               </span>
             )}
