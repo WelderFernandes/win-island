@@ -1,3 +1,4 @@
+mod fullscreen;
 mod media_art;
 mod settings;
 mod source_app;
@@ -353,43 +354,114 @@ fn set_hot_rect(state: tauri::State<HotState>, rect: HotRect) {
     }
 }
 
+/// Tamanho lógico da janela do notch (o frontend desenha numa área de 640 de largura).
+const WIN_W: f64 = 640.0;
+const WIN_H: f64 = 240.0;
+
+/// Ritmo da thread que acompanha o cursor: rápido só com o cursor perto do notch.
+const TICK_NEAR: std::time::Duration = std::time::Duration::from_millis(16);
+const TICK_FAR: std::time::Duration = std::time::Duration::from_millis(120);
+const TICK_HIDDEN: std::time::Duration = std::time::Duration::from_millis(500);
+/// Folga, em px lógicos, em volta da janela que já conta como "perto".
+const NEAR_MARGIN: f64 = 48.0;
+const GEOMETRY_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+const FULLSCREEN_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// O cursor (em px lógicos da janela) está na janela ou a até `margin` dela?
+pub fn is_near(x: f64, y: f64, w: f64, h: f64, margin: f64) -> bool {
+    x >= -margin && x <= w + margin && y >= -margin && y <= h + margin
+}
+
 /// Fora do notch a janela deixa os cliques passarem; como ela então não recebe eventos de mouse,
 /// o cursor é acompanhado aqui e o frontend é avisado com o evento "notch-hover".
+/// A mesma thread esconde o notch enquanto algum app está em tela cheia.
 #[cfg(windows)]
 fn watch_cursor(app: tauri::AppHandle) {
+    use std::time::Instant;
     use tauri::Emitter;
-    use windows::Win32::Foundation::POINT;
-    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    use windows::Win32::Foundation::{HWND, POINT};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetCursorPos, SW_HIDE, SW_SHOWNOACTIVATE, ShowWindow,
+    };
 
     std::thread::spawn(move || {
+        let Some(window) = app.get_webview_window("main") else {
+            return;
+        };
+        let Ok(hwnd) = window.hwnd() else {
+            return;
+        };
+        let hwnd = HWND(hwnd.0 as _);
+        let _ = window.set_ignore_cursor_events(true);
+
         let mut inside = false;
-        if let Some(w) = app.get_webview_window("main") {
-            let _ = w.set_ignore_cursor_events(true);
-        }
+        let mut hidden = false;
+        let mut tick = TICK_FAR;
+        // posição e escala mudam raramente: lidas no máximo 1x por segundo
+        let mut geometry: Option<((i32, i32), f64)> = None;
+        let mut geometry_at = Instant::now();
+        let mut fullscreen_at = Instant::now();
+
         loop {
-            std::thread::sleep(std::time::Duration::from_millis(16));
-            let Some(window) = app.get_webview_window("main") else {
+            std::thread::sleep(tick);
+            let now = Instant::now();
+
+            if now.duration_since(fullscreen_at) >= FULLSCREEN_EVERY {
+                fullscreen_at = now;
+                let hide = app
+                    .state::<settings::SettingsState>()
+                    .get()
+                    .hide_in_fullscreen
+                    && fullscreen::detect(hwnd);
+                if hide != hidden {
+                    hidden = hide;
+                    // ShowWindow direto: o show() do Tauri ativaria a janela e roubaria o foco
+                    let _ = unsafe {
+                        ShowWindow(hwnd, if hidden { SW_HIDE } else { SW_SHOWNOACTIVATE })
+                    };
+                    if hidden && inside {
+                        inside = false;
+                        let _ = window.set_ignore_cursor_events(true);
+                        let _ = window.emit("notch-hover", false);
+                    }
+                }
+            }
+            if hidden {
+                tick = TICK_HIDDEN;
+                continue;
+            }
+
+            if geometry.is_none() || now.duration_since(geometry_at) >= GEOMETRY_EVERY {
+                if let (Ok(pos), Ok(scale)) = (window.outer_position(), window.scale_factor()) {
+                    geometry = Some(((pos.x, pos.y), scale));
+                }
+                geometry_at = now;
+            }
+            let Some((pos, scale)) = geometry else {
                 continue;
             };
             let mut p = POINT::default();
             if unsafe { GetCursorPos(&mut p) }.is_err() {
                 continue;
             }
-            let (Ok(pos), Ok(scale)) = (window.outer_position(), window.scale_factor()) else {
-                continue;
+            let (lx, ly) = cursor_to_window_logical((p.x, p.y), pos, scale);
+            tick = if inside || is_near(lx, ly, WIN_W, WIN_H, NEAR_MARGIN) {
+                TICK_NEAR
+            } else {
+                TICK_FAR
             };
-            let (lx, ly) = cursor_to_window_logical((p.x, p.y), (pos.x, pos.y), scale);
+
             let r = app
                 .state::<HotState>()
                 .0
                 .lock()
                 .map(|r| *r)
                 .unwrap_or_default();
-            let now = r.contains(lx, ly);
-            if now != inside {
-                inside = now;
-                let _ = window.set_ignore_cursor_events(!now);
-                let _ = window.emit("notch-hover", now);
+            let over = r.contains(lx, ly);
+            if over != inside {
+                inside = over;
+                let _ = window.set_ignore_cursor_events(!over);
+                let _ = window.emit("notch-hover", over);
             }
         }
     });
@@ -406,8 +478,6 @@ fn setup_window_overlay(window: &tauri::WebviewWindow) {
 
     // Tamanho em px lógicos (o frontend desenha numa área de 640 de largura) e centralizado
     // no monitor principal em px físicos, para funcionar com qualquer escala do Windows.
-    const WIN_W: f64 = 640.0;
-    const WIN_H: f64 = 240.0;
     let _ = window.set_size(LogicalSize::new(WIN_W, WIN_H));
     if let Ok(Some(mon)) = window.primary_monitor() {
         let x = centered_x(
@@ -561,6 +631,14 @@ mod tests {
             cursor_to_window_logical((1450, 45), (1000, 0), 1.5),
             (300.0, 30.0)
         );
+    }
+
+    #[test]
+    fn cursor_near_the_window_counts_as_near() {
+        assert!(is_near(320.0, 10.0, WIN_W, WIN_H, NEAR_MARGIN));
+        assert!(is_near(-40.0, 250.0, WIN_W, WIN_H, NEAR_MARGIN));
+        assert!(!is_near(-60.0, 10.0, WIN_W, WIN_H, NEAR_MARGIN));
+        assert!(!is_near(320.0, 900.0, WIN_W, WIN_H, NEAR_MARGIN));
     }
 
     // Regressão: a janela era posicionada com 600 px físicos, o que a cortava com escala > 100 %.
