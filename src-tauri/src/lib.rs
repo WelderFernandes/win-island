@@ -1,5 +1,10 @@
+mod media_art;
+
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
+
+#[cfg(windows)]
+static ALBUM_ART: media_art::ArtCache = media_art::ArtCache::new();
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct MediaSessionInfo {
@@ -42,13 +47,17 @@ async fn get_media_info() -> Result<MediaSessionInfo, String> {
             {
                 let title = props.Title().map(|s| s.to_string()).unwrap_or_default();
                 let artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
+                let thumbnail_base64 = ALBUM_ART
+                    .get_or_load(&media_art::track_key(&title, &artist), || {
+                        media_art::read_thumbnail(&props)
+                    });
 
                 return Ok(MediaSessionInfo {
                     title: if title.is_empty() { "Desconhecido".to_string() } else { title },
                     artist: if artist.is_empty() { "Artista Desconhecido".to_string() } else { artist },
                     is_playing,
                     has_media: true,
-                    thumbnail_base64: None,
+                    thumbnail_base64,
                 });
             }
         }
