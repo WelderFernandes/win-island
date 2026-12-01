@@ -23,34 +23,33 @@ async fn get_media_info() -> Result<MediaSessionInfo, String> {
     tauri::async_runtime::spawn_blocking(|| {
         use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
 
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync() {
-            if let Ok(session_manager) = op.get() {
-                if let Ok(current_session) = session_manager.GetCurrentSession() {
-                    let is_playing = if let Ok(playback_info) = current_session.GetPlaybackInfo() {
-                        if let Ok(status) = playback_info.PlaybackStatus() {
-                            status == windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing
-                        } else {
-                            false
-                        }
-                    } else {
-                        false
-                    };
-
-                    if let Ok(media_properties_op) = current_session.TryGetMediaPropertiesAsync() {
-                        if let Ok(props) = media_properties_op.get() {
-                            let title = props.Title().map(|s| s.to_string()).unwrap_or_default();
-                            let artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
-
-                            return Ok(MediaSessionInfo {
-                                title: if title.is_empty() { "Desconhecido".to_string() } else { title },
-                                artist: if artist.is_empty() { "Artista Desconhecido".to_string() } else { artist },
-                                is_playing,
-                                has_media: true,
-                                thumbnail_base64: None,
-                            });
-                        }
-                    }
+        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+            && let Ok(session_manager) = op.get()
+            && let Ok(current_session) = session_manager.GetCurrentSession()
+        {
+            let is_playing = if let Ok(playback_info) = current_session.GetPlaybackInfo() {
+                if let Ok(status) = playback_info.PlaybackStatus() {
+                    status == windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing
+                } else {
+                    false
                 }
+            } else {
+                false
+            };
+
+            if let Ok(media_properties_op) = current_session.TryGetMediaPropertiesAsync()
+                && let Ok(props) = media_properties_op.get()
+            {
+                let title = props.Title().map(|s| s.to_string()).unwrap_or_default();
+                let artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
+
+                return Ok(MediaSessionInfo {
+                    title: if title.is_empty() { "Desconhecido".to_string() } else { title },
+                    artist: if artist.is_empty() { "Artista Desconhecido".to_string() } else { artist },
+                    is_playing,
+                    has_media: true,
+                    thumbnail_base64: None,
+                });
             }
         }
 
@@ -125,13 +124,12 @@ async fn toggle_play_pause() -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(|| {
         use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
 
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync() {
-            if let Ok(session_manager) = op.get() {
-                if let Ok(current_session) = session_manager.GetCurrentSession() {
-                    let _ = current_session.TryTogglePlayPauseAsync();
-                    return Ok(true);
-                }
-            }
+        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+            && let Ok(session_manager) = op.get()
+            && let Ok(current_session) = session_manager.GetCurrentSession()
+        {
+            let _ = current_session.TryTogglePlayPauseAsync();
+            return Ok(true);
         }
         Ok(false)
     })
@@ -151,13 +149,12 @@ async fn skip_next() -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(|| {
         use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
 
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync() {
-            if let Ok(session_manager) = op.get() {
-                if let Ok(current_session) = session_manager.GetCurrentSession() {
-                    let _ = current_session.TrySkipNextAsync();
-                    return Ok(true);
-                }
-            }
+        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+            && let Ok(session_manager) = op.get()
+            && let Ok(current_session) = session_manager.GetCurrentSession()
+        {
+            let _ = current_session.TrySkipNextAsync();
+            return Ok(true);
         }
         Ok(false)
     })
@@ -177,13 +174,12 @@ async fn skip_previous() -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(|| {
         use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
 
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync() {
-            if let Ok(session_manager) = op.get() {
-                if let Ok(current_session) = session_manager.GetCurrentSession() {
-                    let _ = current_session.TrySkipPreviousAsync();
-                    return Ok(true);
-                }
-            }
+        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+            && let Ok(session_manager) = op.get()
+            && let Ok(current_session) = session_manager.GetCurrentSession()
+        {
+            let _ = current_session.TrySkipPreviousAsync();
+            return Ok(true);
         }
         Ok(false)
     })
