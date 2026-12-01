@@ -211,7 +211,12 @@ export default function App() {
         return;
       }
       const s = target ? OPEN_SPRING : CLOSE_SPRING;
-      ctrl.current = animate(value, target, { type: "spring", ...s, mass: 1, restDelta: 0.001, restSpeed: 0.01 });
+      const anim = animate(value, target, { type: "spring", ...s, mass: 1, restDelta: 0.001, restSpeed: 0.01 });
+      ctrl.current = anim;
+      // O desfoque da capa vem da velocidade da mola; o último quadro ainda tem velocidade,
+      // então a capa ficava borrada em repouso. Redesenha logo depois do fim, quando o
+      // framer-motion já informa velocidade zero (após ~30 ms sem atualização).
+      anim.then(() => window.setTimeout(draw, 50));
     },
     [draw],
   );
