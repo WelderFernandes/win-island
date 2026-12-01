@@ -209,14 +209,15 @@ fn set_ignore_cursor_events(app: tauri::AppHandle, ignore: bool) -> Result<(), S
 fn setup_window_overlay(window: &tauri::WebviewWindow) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetSystemMetrics, SetWindowPos, GWL_EXSTYLE, SM_CXSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW,
-        WS_EX_TOOLWINDOW, HWND_TOPMOST,
+        GWL_EXSTYLE, GetSystemMetrics, HWND_TOPMOST, SM_CXSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW,
+        SetWindowPos, WS_EX_TOOLWINDOW,
     };
 
     if let Ok(hwnd_ptr) = window.hwnd() {
         let hwnd = HWND(hwnd_ptr.0 as _);
         unsafe {
-            let ex_style = windows::Win32::UI::WindowsAndMessaging::GetWindowLongW(hwnd, GWL_EXSTYLE);
+            let ex_style =
+                windows::Win32::UI::WindowsAndMessaging::GetWindowLongW(hwnd, GWL_EXSTYLE);
             windows::Win32::UI::WindowsAndMessaging::SetWindowLongW(
                 hwnd,
                 GWL_EXSTYLE,
