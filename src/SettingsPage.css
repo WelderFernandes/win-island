@@ -1,0 +1,106 @@
+/* Janela de configurações: fundo sólido (a janela do notch é transparente). */
+.settings {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  padding: 24px 22px;
+  background: #1c1c1e;
+  color: #f2f2f7;
+  user-select: none;
+}
+
+.settings h1 {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 18px;
+}
+
+.settings section {
+  background: #2c2c2e;
+  border-radius: 12px;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+
+.toggle + .toggle {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.toggle .text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.toggle .title {
+  font-size: 14px;
+}
+
+.toggle .hint {
+  font-size: 12px;
+  color: rgba(242, 242, 247, 0.55);
+  line-height: 1.35;
+}
+
+/* interruptor estilo iOS, a partir de um checkbox nativo (acessível pelo teclado) */
+.toggle input {
+  appearance: none;
+  flex-shrink: 0;
+  width: 42px;
+  height: 25px;
+  border-radius: 13px;
+  background: #48484a;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.toggle input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s ease;
+}
+
+.toggle input:checked {
+  background: #30d158;
+}
+
+.toggle input:checked::after {
+  transform: translateX(17px);
+}
+
+/* opção que depende de outra desligada */
+.toggle.disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.toggle.disabled input {
+  cursor: default;
+}
+
+.toggle input:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 2px;
+}
+
+.settings .foot {
+  font-size: 12px;
+  color: rgba(242, 242, 247, 0.45);
+  text-align: center;
+}

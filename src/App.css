@@ -54,13 +54,59 @@ body,
   cursor: pointer;
 }
 
+/* área de texto do pill: título/hora (compacto) e, por cima, a letra (descanso com letra) */
+.pill-text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+/* letra no notch: linha atual, na cor da capa; opacidade controlada pelo draw() */
+.pill-lyric {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pill-lyric-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--accent, #fff);
+  animation: lyric-in 0.35s ease-out;
+}
+
+/* título + hora: aparecem só no compacto (opacidade controlada pelo draw()) */
+.pill-info {
+  width: 100%;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+}
+
 .pill-title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   color: rgba(255, 255, 255, 0.92);
-  opacity: 0;
+}
+
+.pill-time {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.6);
 }
 
 .eq {
@@ -76,7 +122,8 @@ body,
   width: 3px;
   height: 3px;
   border-radius: 2px;
-  background: #22c55e;
+  background: var(--accent, #22c55e);
+  transition: background-color 0.6s ease;
 }
 
 /* ---- capa compartilhada (pílula → player) ---- */
@@ -103,6 +150,15 @@ body,
   top: 0;
   width: 520px;
   visibility: hidden;
+}
+
+/* data e hora no topo do player, entre as "orelhas" do notch */
+.datebar {
+  top: 12px;
+  text-align: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.55);
 }
 
 .hdr {
@@ -134,6 +190,36 @@ body,
   color: rgba(255, 255, 255, 0.62);
 }
 
+/* linha atual da letra: troca com um fade curto (key muda a cada linha) */
+.track-lyric {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent, #fff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: lyric-in 0.35s ease-out;
+}
+
+@keyframes lyric-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-lyric,
+  .pill-lyric-line {
+    animation: none;
+  }
+}
+
 .batt {
   display: flex;
   align-items: center;
@@ -141,6 +227,27 @@ body,
   font-size: 12px;
   opacity: 0.8;
   padding-top: 6px;
+}
+
+/* fechar: canto superior direito do player, discreto até o hover */
+/* configurações e fechar: canto superior direito do player, discretos até o hover */
+.hdr-actions {
+  align-self: flex-start;
+  display: flex;
+  gap: 2px;
+  margin: 2px -8px 0 0;
+}
+
+.hdr-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  opacity: 0.55;
+}
+
+.hdr-btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .ctl {
@@ -181,13 +288,27 @@ body,
 .progress div {
   width: 0;
   height: 4px;
-  background: #fff;
+  background: var(--accent, #fff);
   border-radius: 2px;
+  transition: background-color 0.6s ease;
 }
 
 /* entre uma consulta e outra (1 s), a barra avança suave */
 .progress div.playing {
-  transition: width 1s linear;
+  transition:
+    width 1s linear,
+    background-color 0.6s ease;
+}
+
+/* brilho suave da cor da capa no pé do player; o topo continua preto */
+.glow {
+  height: 172px;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 70% 60% at 50% 115%,
+    color-mix(in srgb, var(--accent) 30%, transparent),
+    transparent 75%
+  );
 }
 
 /* controles: [vazio] [botões centralizados] [volume à direita] */
@@ -216,7 +337,7 @@ body,
 .volume input[type="range"] {
   width: 84px;
   height: 4px;
-  accent-color: #fff;
+  accent-color: var(--accent, #fff);
   cursor: pointer;
 }
 

@@ -6,8 +6,8 @@ Apenas a versão mais recente publicada em [Releases](https://github.com/WelderF
 
 | Versão  | Suportada |
 | ------- | --------- |
-| 0.2.x   | ✅        |
-| < 0.2   | ❌        |
+| 0.3.x   | ✅        |
+| < 0.3   | ❌        |
 
 ## Como reportar uma vulnerabilidade
 
@@ -33,7 +33,7 @@ Inclua, se possível:
 Cada release publica um arquivo `SHA256SUMS.txt` com os hashes dos instaladores `.msi` e `.exe`. Para conferir um download no PowerShell:
 
 ```powershell
-Get-FileHash .\win-island_0.2.1_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\win-island_0.3.0_x64-setup.exe -Algorithm SHA256
 ```
 
 Compare o resultado (em minúsculas) com a linha correspondente em `SHA256SUMS.txt`.

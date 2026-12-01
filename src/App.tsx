@@ -8,42 +8,54 @@ import {
   Music,
   Battery,
   BatteryCharging,
+  X,
+  Settings as SettingsIcon,
   Volume1,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { formatTime, progressFraction, seekPosition, volumeIcon } from "./player";
-import { listen } from "@tauri-apps/api/event";
 import {
-  CLOSED_IDLE,
+  formatTime,
+  keepIfEqual,
+  mergeMedia,
+  pollInterval,
+  progressFraction,
+  seekPosition,
+  volumeIcon,
+  type MediaLike,
+} from "./player";
+import { listen } from "@tauri-apps/api/event";
+import { formatClock, formatDate, useClock } from "./clock";
+import { useAccent } from "./accent";
+import { useLyricIndex, useLyrics } from "./lyrics";
+import { useSettings } from "./settings";
+import {
   CLOSED_MEDIA,
   CLOSE_SPRING,
   COMPACT_IDLE,
   COMPACT_MEDIA,
   HOVER_DELAY_MS,
+  LYRICS_REST,
+  lyricRestWidth,
+  MINI,
   OPEN_SPRING,
   clamp,
   hotRect,
   lerp,
+  mediaMode,
   nextStage,
   notchPath,
+  restShowsContent,
   sizeAt,
   stageSize,
+  type MediaMode,
   type Stage,
   type StageEvent,
 } from "./notch";
 import "./App.css";
 
-interface MediaSessionInfo {
-  title: string;
-  artist: string;
-  is_playing: boolean;
-  has_media: boolean;
-  thumbnail_base64?: string | null;
-  position_ms?: number;
-  duration_ms?: number;
-}
+type MediaSessionInfo = MediaLike;
 
 interface SystemStatusInfo {
   battery_percent: number;
@@ -63,21 +75,49 @@ const IN_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in windo
 const REDUCED = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Fora do Tauri (vite no navegador) os comandos nativos não existem: mostra dados de exemplo.
+// Capa de exemplo: gradiente quente, para a demo também mostrar as cores da capa.
+const DEMO_COVER =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs><linearGradient id="g" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#ff7a3d"/><stop offset="1" stop-color="#c2185b"/></linearGradient></defs>' +
+      '<rect width="64" height="64" fill="url(#g)"/></svg>',
+  );
+
 const DEMO_MEDIA: MediaSessionInfo = {
   title: "Faixa de exemplo",
   artist: "Artista",
   is_playing: true,
   has_media: true,
-  thumbnail_base64: null,
+  thumbnail_base64: DEMO_COVER,
   position_ms: 72_000,
   duration_ms: 214_000,
 };
+
+// Mede a largura de uma linha da letra com a mesma fonte do notch (.pill + .pill-lyric-line).
+const LYRIC_FONT = '600 12.5px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
+let measureCtx: CanvasRenderingContext2D | null = null;
+function measureLyric(text: string): number {
+  measureCtx ??= document.createElement("canvas").getContext("2d");
+  if (!measureCtx) return 0;
+  measureCtx.font = LYRIC_FONT;
+  return Math.ceil(measureCtx.measureText(text).width);
+}
 
 export default function App() {
   const [mediaInfo, setMediaInfo] = useState<MediaSessionInfo>(
     IN_TAURI
       ? { title: "Nenhuma mídia", artist: "Windows Media", is_playing: false, has_media: false, thumbnail_base64: null }
       : DEMO_MEDIA,
+  );
+  const settings = useSettings();
+  const now = useClock(settings.show_clock);
+  const accent = useAccent(mediaInfo.thumbnail_base64, settings.art_colors);
+  const lyrics = useLyrics(
+    mediaInfo.has_media ? mediaInfo.title : "",
+    mediaInfo.artist,
+    mediaInfo.duration_ms ?? 0,
+    settings.show_lyrics,
   );
   const [systemStatus, setSystemStatus] = useState<SystemStatusInfo>({
     battery_percent: 100,
@@ -87,16 +127,29 @@ export default function App() {
   const [volume, setVolume] = useState<VolumeInfo | null>(IN_TAURI ? null : { level: 0.6, muted: false });
   const volumeTouchedAt = useRef(0);
 
-  // k: descanso → compacto (0 → 1); o: compacto → expandido (0 → 1). Ambos movidos por mola.
+  // m: entalhe mínimo → descanso com capa (0 → 1), conforme a mídia toca ou não;
+  // k: descanso → compacto (0 → 1); o: compacto → expandido (0 → 1). Todos movidos por mola.
+  const mode: MediaMode = mediaMode(mediaInfo.has_media, mediaInfo.is_playing);
+  const m = useMotionValue(restShowsContent(mode) ? 1 : 0);
   const k = useMotionValue(0);
   const o = useMotionValue(0);
-  const hasMediaRef = useRef(false);
-  hasMediaRef.current = mediaInfo.has_media;
+  const modeRef = useRef<MediaMode>(mode);
+  modeRef.current = mode;
+  // letra no notch: tocando e com letra encontrada, o descanso se alarga (lw: 0 → 1)
+  const notchLyric = settings.show_lyrics && settings.lyrics_in_notch && mode === "playing" && lyrics !== null;
+  const lw = useMotionValue(notchLyric ? 1 : 0);
+  // largura do notch com letra, que acompanha a linha atual (animada com mola)
+  const lyw = useMotionValue(LYRICS_REST.w);
+  const lyricWidthRef = useRef(LYRICS_REST.w);
+  const animLyw = useRef<AnimationPlaybackControls | null>(null);
+  const notchLyricRef = useRef(notchLyric);
+  notchLyricRef.current = notchLyric;
 
   const pathRef = useRef<SVGPathElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLSpanElement>(null);
+  const lyricRef = useRef<HTMLSpanElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const layRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -104,10 +157,15 @@ export default function App() {
     const v = o.get();
     const q = clamp(v, -0.1, 1.15);
     const kv = clamp(k.get(), 0, 1.1);
-    const media = hasMediaRef.current;
-    const rest = media ? CLOSED_MEDIA : CLOSED_IDLE;
+    const mv = clamp(m.get(), 0, 1.1);
+    const media = modeRef.current !== "idle";
+    const lwv = clamp(lw.get(), 0, 1.1);
+    const base = { w: lerp(MINI.w, CLOSED_MEDIA.w, mv), h: lerp(MINI.h, CLOSED_MEDIA.h, mv) };
+    const rest = { w: lerp(base.w, lyw.get(), lwv), h: lerp(base.h, LYRICS_REST.h, lwv) };
     const compact = media ? COMPACT_MEDIA : COMPACT_IDLE;
     const closed = { w: lerp(rest.w, compact.w, kv), h: lerp(rest.h, compact.h, kv) };
+    // capa e equalizador: visíveis no descanso só tocando; no entalhe aparecem ao crescer no hover
+    const show = clamp(Math.max(mv, kv));
     const { w, h } = sizeAt(q, closed);
     const g = notchPath(w, h);
     pathRef.current?.setAttribute("d", g.d);
@@ -117,14 +175,16 @@ export default function App() {
     const pa = clamp(1 - v * 2.2);
     if (pillRef.current) {
       const p = pillRef.current.style;
-      p.opacity = (pa * pa).toFixed(3);
+      p.opacity = (pa * pa * show).toFixed(3);
       p.left = `${(g.x0 + 34).toFixed(2)}px`;
       p.width = `${Math.max(0, closed.w - 44).toFixed(2)}px`;
       p.height = `${closed.h}px`;
-      p.visibility = pa > 0.001 ? "visible" : "hidden";
+      p.visibility = pa * show > 0.001 ? "visible" : "hidden";
     }
     // título: só no compacto
     if (titleRef.current) titleRef.current.style.opacity = clamp((kv - 0.4) / 0.6).toFixed(3);
+    // letra no notch: some rápido no hover, quando o título entra no lugar
+    if (lyricRef.current) lyricRef.current.style.opacity = (clamp(lwv) * clamp(1 - kv * 2.5)).toFixed(3);
 
     // conteúdo aberto: entra depois de 35% do caminho, com desfoque 7 → 0
     const c = clamp((v - 0.35) / 0.65);
@@ -146,22 +206,31 @@ export default function App() {
       st.width = st.height = `${s.toFixed(2)}px`;
       st.borderRadius = `${lerp(6, 10, clamp(q)).toFixed(2)}px`;
       st.filter = bl > 0.05 ? `blur(${bl.toFixed(2)}px)` : "none";
-      st.opacity = (media ? 1 : c).toFixed(3);
+      const ho = media ? Math.max(show, c) : c;
+      st.opacity = ho.toFixed(3);
+      st.visibility = ho > 0.001 ? "visible" : "hidden";
     }
-  }, [o, k]);
+  }, [o, k, m, lw, lyw]);
 
   useEffect(() => o.on("change", draw), [o, draw]);
   useEffect(() => k.on("change", draw), [k, draw]);
-  useEffect(draw, [draw, mediaInfo.has_media]);
+  useEffect(() => m.on("change", draw), [m, draw]);
+  useEffect(() => lw.on("change", draw), [lw, draw]);
+  useEffect(() => lyw.on("change", draw), [lyw, draw]);
+  useEffect(draw, [draw, mode]);
 
   // ---- estágios: descanso → compacto (hover) → expandido (clique) -----------------------------
   const stageRef = useRef<Stage>("rest");
+  // espelho do estágio como estado, para o que precisa redesenhar ao abrir (ex.: a letra)
+  const [stage, setStage] = useState<Stage>("rest");
   const openTimer = useRef<number | undefined>(undefined);
   const animO = useRef<AnimationPlaybackControls | null>(null);
   const animK = useRef<AnimationPlaybackControls | null>(null);
+  const animM = useRef<AnimationPlaybackControls | null>(null);
+  const animLw = useRef<AnimationPlaybackControls | null>(null);
 
   const stageHotRect = useCallback(
-    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, hasMediaRef.current)),
+    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, modeRef.current, notchLyricRef.current ? lyricWidthRef.current : null)),
     [],
   );
 
@@ -181,7 +250,12 @@ export default function App() {
         return;
       }
       const s = target ? OPEN_SPRING : CLOSE_SPRING;
-      ctrl.current = animate(value, target, { type: "spring", ...s, mass: 1, restDelta: 0.001, restSpeed: 0.01 });
+      const anim = animate(value, target, { type: "spring", ...s, mass: 1, restDelta: 0.001, restSpeed: 0.01 });
+      ctrl.current = anim;
+      // O desfoque da capa vem da velocidade da mola; o último quadro ainda tem velocidade,
+      // então a capa ficava borrada em repouso. Redesenha logo depois do fim, quando o
+      // framer-motion já informa velocidade zero (após ~30 ms sem atualização).
+      anim.then(() => window.setTimeout(draw, 50));
     },
     [draw],
   );
@@ -191,6 +265,7 @@ export default function App() {
       const stage = nextStage(stageRef.current, event);
       if (stage === stageRef.current) return;
       stageRef.current = stage;
+      setStage(stage);
       window.clearTimeout(openTimer.current);
       sendHotRect(stage);
       if (stage === "compact") {
@@ -210,6 +285,17 @@ export default function App() {
 
   const onStageClick = () => {
     if (stageRef.current !== "rest") go("click");
+  };
+
+  const onClose = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    go("close");
+  };
+
+  const onOpenSettings = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (IN_TAURI) invoke("open_settings").catch(console.error);
+    else window.open("?view=settings", "_blank"); // modo demo no navegador
   };
 
   // No app: o Rust acompanha o cursor (a janela ignora o mouse fora do notch) e avisa por evento.
@@ -238,27 +324,52 @@ export default function App() {
     };
   }, [sendHotRect, setHover, stageHotRect]);
 
-  // Os tamanhos mudam com a mídia: atualiza a área sensível do estágio atual.
+  // Tocando ↔ pausado/sem mídia: o descanso cresce ou recolhe para o entalhe com mola,
+  // e a área sensível do estágio atual acompanha.
   useEffect(() => {
+    spring(m, animM, restShowsContent(mode) ? 1 : 0);
     sendHotRect(stageRef.current);
-  }, [mediaInfo.has_media, sendHotRect]);
+  }, [mode, m, spring, sendHotRect]);
+
+  // Letra no notch ligada/desligada (ou letra encontrada/perdida): alarga ou recolhe com mola.
+  useEffect(() => {
+    spring(lw, animLw, notchLyric ? 1 : 0);
+    sendHotRect(stageRef.current);
+  }, [notchLyric, lw, spring, sendHotRect]);
 
   // ---- dados do Windows ----------------------------------------------------------------------
+  // Consulta 1x/s tocando e com menos frequência parado; pausa com a janela escondida
+  // (tela cheia). A capa só vem quando a faixa muda, e nada redesenha se nada mudou.
+  const artKeyRef = useRef<string | null>(null);
   useEffect(() => {
     if (!IN_TAURI) return;
-    const fetchStatus = async () => {
-      try {
-        setMediaInfo(await invoke<MediaSessionInfo>("get_media_info"));
-        setSystemStatus(await invoke<SystemStatusInfo>("get_system_status"));
-        const vol = await invoke<VolumeInfo | null>("get_volume");
-        if (Date.now() - volumeTouchedAt.current > VOLUME_HOLD_MS) setVolume(vol);
-      } catch (err) {
-        console.error("Erro ao obter status do Windows:", err);
+    let timer: number | undefined;
+    let stopped = false;
+    const tick = async () => {
+      let playing = false;
+      if (!document.hidden) {
+        try {
+          const next = await invoke<MediaSessionInfo>("get_media_info", { knownArtKey: artKeyRef.current });
+          artKeyRef.current = next.art_key ?? null;
+          playing = next.is_playing;
+          setMediaInfo((prev) => mergeMedia(prev, next));
+          const sys = await invoke<SystemStatusInfo>("get_system_status");
+          setSystemStatus((prev) => keepIfEqual(prev, sys));
+          const vol = await invoke<VolumeInfo | null>("get_volume");
+          if (vol && Date.now() - volumeTouchedAt.current > VOLUME_HOLD_MS) {
+            setVolume((prev) => (prev ? keepIfEqual(prev, vol) : vol));
+          }
+        } catch (err) {
+          console.error("Erro ao obter status do Windows:", err);
+        }
       }
+      if (!stopped) timer = window.setTimeout(tick, pollInterval(playing));
     };
-    fetchStatus();
-    const interval = setInterval(fetchStatus, 1000);
-    return () => clearInterval(interval);
+    tick();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const cmd = (name: string, after?: () => void) => async (e: React.MouseEvent) => {
@@ -312,6 +423,28 @@ export default function App() {
     if (IN_TAURI) invoke("seek", { positionMs }).catch(console.error);
   };
 
+  const lyricIndex = useLyricIndex(
+    lyrics,
+    mediaInfo.position_ms ?? 0,
+    mediaInfo.is_playing,
+    stage === "expanded" || (notchLyric && stage === "rest"),
+  );
+  const lyricLine = lyrics && lyricIndex >= 0 ? lyrics[lyricIndex].text : "";
+  const notchLyricText = lyricLine || "♪";
+
+  // A largura do notch com letra segue a linha atual, para a letra não ser cortada.
+  useEffect(() => {
+    if (!notchLyric) return;
+    const width = lyricRestWidth(measureLyric(notchLyricText));
+    if (width === lyricWidthRef.current) return;
+    lyricWidthRef.current = width;
+    animLyw.current?.stop();
+    animLyw.current = REDUCED
+      ? (lyw.jump(width), null)
+      : animate(lyw, width, { type: "spring", ...OPEN_SPRING, mass: 1, restDelta: 0.5 });
+    sendHotRect(stageRef.current);
+  }, [notchLyric, notchLyricText, lyw, sendHotRect]);
+
   const cover = mediaInfo.thumbnail_base64 ? (
     <img src={mediaInfo.thumbnail_base64} alt="" />
   ) : (
@@ -319,16 +452,32 @@ export default function App() {
   );
 
   return (
-    <div className="stage" onClick={onStageClick}>
+    <div
+      className="stage"
+      onClick={onStageClick}
+      style={accent ? ({ "--accent": accent } as React.CSSProperties) : undefined}
+    >
       <svg className="shape" width="100%" height="100%" aria-hidden="true">
         <path ref={pathRef} />
       </svg>
 
       <div className="clip" ref={clipRef}>
+        {accent && <div className="lay glow" ref={(el) => void (layRefs.current[3] = el)} />}
+
         {/* descanso: capa (no .hero) + equalizador; compacto: + título */}
         <div className="pill" ref={pillRef}>
-          <span className="pill-title" ref={titleRef}>
-            {mediaInfo.has_media ? mediaInfo.title : "Nenhuma mídia"}
+          <span className="pill-text">
+            <span className="pill-info" ref={titleRef}>
+              <span className="pill-title">{mediaInfo.has_media ? mediaInfo.title : "Nenhuma mídia"}</span>
+              {settings.show_clock && <span className="pill-time">{formatClock(now)}</span>}
+            </span>
+            {notchLyric && (
+              <span className="pill-lyric" ref={lyricRef}>
+                <span className="pill-lyric-line" key={lyricIndex}>
+                  {notchLyricText}
+                </span>
+              </span>
+            )}
           </span>
           {mediaInfo.has_media && (
             <div className="eq">
@@ -348,10 +497,21 @@ export default function App() {
         </div>
 
         {/* aberto: cabeçalho e controles */}
+        {settings.show_clock && (
+          <div className="lay datebar" ref={(el) => void (layRefs.current[2] = el)}>
+            {formatDate(now)} · {formatClock(now)}
+          </div>
+        )}
+
         <div className="lay hdr" ref={(el) => void (layRefs.current[0] = el)}>
           <div className="track">
             <span className="track-title">{mediaInfo.title}</span>
             <span className="track-artist">{mediaInfo.artist}</span>
+            {lyricLine && (
+              <span className="track-lyric" key={lyricIndex}>
+                {lyricLine}
+              </span>
+            )}
           </div>
           {systemStatus.has_battery && (
             <div className="batt">
@@ -359,6 +519,19 @@ export default function App() {
               <span>{systemStatus.battery_percent}%</span>
             </div>
           )}
+          <div className="hdr-actions">
+            <button
+              className="ctrl-btn hdr-btn"
+              onClick={onOpenSettings}
+              aria-label="Configurações"
+              title="Configurações"
+            >
+              <SettingsIcon size={15} />
+            </button>
+            <button className="ctrl-btn hdr-btn" onClick={onClose} aria-label="Fechar" title="Fechar">
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
         <div className="lay ctl" ref={(el) => void (layRefs.current[1] = el)}>

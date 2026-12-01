@@ -6,6 +6,23 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [v0.3.0] - 2026-12-01
+### Added
+- **Configurações:** nova janela, aberta pela engrenagem no player expandido ou pela bandeja ("Configurações…"), para ligar ou desligar o esconder em tela cheia, data e hora, letras, cores da capa e o início com o Windows. As preferências ficam em `settings.json` na pasta de configuração do app e valem na hora.
+- **Esconder em tela cheia:** o notch some durante jogos, vídeos e apresentações em tela cheia e volta sozinho, sem roubar o foco.
+- **Letras sincronizadas:** a linha atual da letra aparece no player, acompanhando a música. As letras vêm do [LRCLIB](https://lrclib.net); só título, artista e duração da faixa são enviados.
+- **Letra no notch (opcional):** com a opção "Letra no notch" ligada (desligada por padrão), o notch em descanso se alarga enquanto a música toca e mostra a linha atual da letra, com a largura acompanhando cada linha para não cortá-la (até a largura do player); no hover, a letra dá lugar ao título e à hora.
+- **Data e hora:** hora no notch compacto e data no topo do player.
+- **Cores da capa:** barra de progresso, equalizador, volume e um brilho suave no player usam a cor predominante da capa.
+
+### Changed
+- **Menos CPU em repouso:** o consumo com o notch parado caiu de cerca de 2 s para 0,2 s de CPU a cada 30 s. O cursor é acompanhado a 60 Hz só perto do notch, a capa só é reenviada quando a faixa muda e a mídia é consultada com menos frequência quando nada toca.
+- **Entalhe mínimo quando nada toca:** com a mídia pausada ou sem mídia, o descanso recolhe para um entalhe bem pequeno (64 × 6 px) que não atrapalha o uso do Windows; ao passar o mouse ele se abre com mola no modo compacto. Com música tocando, o descanso continua mostrando capa e equalizador, e a troca entre os dois também é animada.
+- **Player expandido fica aberto:** o terceiro estágio não fecha mais quando o mouse sai do notch; ele fecha pelo novo botão "Fechar" (X) no canto superior direito, voltando ao descanso. O descanso e o compacto continuam respondendo ao hover.
+
+### Fixed
+- **Capa borrada:** a capa do player não fica mais desfocada depois que a animação de abrir termina.
+
 ## [v0.2.1] - 2026-12-01
 ### Fixed
 - **Publicação da release:** o workflow criava a release já publicada e só depois enviava os instaladores. Com releases imutáveis no GitHub o envio era recusado, e a v0.2.0 foi publicada sem arquivos. Agora a release nasce como rascunho, recebe os instaladores e o `SHA256SUMS.txt` e só então é publicada. Os recursos da v0.2.0 chegam aos usuários nesta versão.

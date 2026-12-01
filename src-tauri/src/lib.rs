@@ -1,4 +1,6 @@
+mod fullscreen;
 mod media_art;
+mod settings;
 mod source_app;
 mod timeline;
 mod tray;
@@ -17,6 +19,8 @@ pub struct MediaSessionInfo {
     pub is_playing: bool,
     pub has_media: bool,
     pub thumbnail_base64: Option<String>,
+    /// Faixa a que a capa pertence; o frontend devolve em `known_art_key` para não receber a capa de novo.
+    pub art_key: Option<String>,
     /// Posição atual da faixa (ms), já projetada se estiver tocando.
     pub position_ms: u64,
     /// Duração da faixa (ms); 0 quando o player não informa.
@@ -30,57 +34,64 @@ pub struct SystemStatusInfo {
     pub has_battery: bool,
 }
 
+/// Gerenciador de sessões de mídia do Windows, criado uma vez e reaproveitado
+/// (criar a cada consulta custava uma chamada WinRT assíncrona por segundo).
+#[cfg(windows)]
+fn media_manager()
+-> Option<windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager> {
+    use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager as Manager;
+    static MANAGER: std::sync::OnceLock<Manager> = std::sync::OnceLock::new();
+    if let Some(manager) = MANAGER.get() {
+        return Some(manager.clone());
+    }
+    let manager = Manager::RequestAsync().ok()?.get().ok()?;
+    Some(MANAGER.get_or_init(|| manager).clone())
+}
+
+/// Sessão de mídia atual da GSMTC, se houver.
+#[cfg(windows)]
+fn current_media_session()
+-> Option<windows::Media::Control::GlobalSystemMediaTransportControlsSession> {
+    media_manager()?.GetCurrentSession().ok()
+}
+
+/// `known_art_key`: a faixa cuja capa o frontend já tem; nesse caso a capa não é reenviada.
 #[cfg(windows)]
 #[tauri::command]
-async fn get_media_info() -> Result<MediaSessionInfo, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
+async fn get_media_info(known_art_key: Option<String>) -> Result<MediaSessionInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status;
 
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-            && let Ok(session_manager) = op.get()
-            && let Ok(current_session) = session_manager.GetCurrentSession()
+        if let Some(session) = current_media_session()
+            && let Ok(props) = session.TryGetMediaPropertiesAsync().and_then(|op| op.get())
         {
-            let is_playing = if let Ok(playback_info) = current_session.GetPlaybackInfo() {
-                if let Ok(status) = playback_info.PlaybackStatus() {
-                    status == windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing
-                } else {
-                    false
-                }
-            } else {
-                false
-            };
+            let is_playing = session
+                .GetPlaybackInfo()
+                .and_then(|info| info.PlaybackStatus())
+                .is_ok_and(|status| status == Status::Playing);
+            let title = props.Title().map(|s| s.to_string()).unwrap_or_default();
+            let artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
+            let timeline = timeline::read(&session)
+                .map(|raw| timeline::current(raw, timeline::now_ticks(), is_playing))
+                .unwrap_or_default();
+            let art_key = media_art::track_key(&title, &artist);
+            let art = ALBUM_ART.get_or_load(&art_key, || media_art::read_thumbnail(&props));
 
-            if let Ok(media_properties_op) = current_session.TryGetMediaPropertiesAsync()
-                && let Ok(props) = media_properties_op.get()
-            {
-                let title = props.Title().map(|s| s.to_string()).unwrap_or_default();
-                let artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
-                let timeline = timeline::read(&current_session)
-                    .map(|raw| timeline::current(raw, timeline::now_ticks(), is_playing))
-                    .unwrap_or_default();
-                let thumbnail_base64 = ALBUM_ART
-                    .get_or_load(&media_art::track_key(&title, &artist), || {
-                        media_art::read_thumbnail(&props)
-                    });
-
-                return Ok(MediaSessionInfo {
-                    title: if title.is_empty() { "Desconhecido".to_string() } else { title },
-                    artist: if artist.is_empty() { "Artista Desconhecido".to_string() } else { artist },
-                    is_playing,
-                    has_media: true,
-                    thumbnail_base64,
-                    position_ms: timeline.position_ms,
-                    duration_ms: timeline.duration_ms,
-                });
-            }
+            return Ok(MediaSessionInfo {
+                title: if title.is_empty() { "Desconhecido".to_string() } else { title },
+                artist: if artist.is_empty() { "Artista Desconhecido".to_string() } else { artist },
+                is_playing,
+                has_media: true,
+                thumbnail_base64: media_art::art_for_client(art, &art_key, known_art_key.as_deref()),
+                art_key: Some(art_key),
+                position_ms: timeline.position_ms,
+                duration_ms: timeline.duration_ms,
+            });
         }
 
         Ok(MediaSessionInfo {
             title: "Nenhuma mídia".to_string(),
             artist: "Windows Media".to_string(),
-            is_playing: false,
-            has_media: false,
-            thumbnail_base64: None,
             ..Default::default()
         })
     })
@@ -90,13 +101,10 @@ async fn get_media_info() -> Result<MediaSessionInfo, String> {
 
 #[cfg(not(windows))]
 #[tauri::command]
-async fn get_media_info() -> Result<MediaSessionInfo, String> {
+async fn get_media_info(_known_art_key: Option<String>) -> Result<MediaSessionInfo, String> {
     Ok(MediaSessionInfo {
         title: "Mock Title".to_string(),
         artist: "Mock Artist".to_string(),
-        is_playing: false,
-        has_media: false,
-        thumbnail_base64: None,
         ..Default::default()
     })
 }
@@ -142,48 +150,40 @@ fn get_system_status() -> Result<SystemStatusInfo, String> {
     })
 }
 
+/// Roda um comando de transporte (play/pause, próxima, anterior) na sessão atual.
 #[cfg(windows)]
-#[tauri::command]
-async fn toggle_play_pause() -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
-
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-            && let Ok(session_manager) = op.get()
-            && let Ok(current_session) = session_manager.GetCurrentSession()
-        {
-            let _ = current_session.TryTogglePlayPauseAsync();
-            return Ok(true);
-        }
-        Ok(false)
+async fn transport(
+    action: fn(&windows::Media::Control::GlobalSystemMediaTransportControlsSession) -> bool,
+) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(current_media_session().is_some_and(|s| action(&s)))
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn toggle_play_pause() -> Result<bool, String> {
+    transport(|s| s.TryTogglePlayPauseAsync().is_ok()).await
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn skip_next() -> Result<bool, String> {
+    transport(|s| s.TrySkipNextAsync().is_ok()).await
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn skip_previous() -> Result<bool, String> {
+    transport(|s| s.TrySkipPreviousAsync().is_ok()).await
 }
 
 #[cfg(not(windows))]
 #[tauri::command]
 async fn toggle_play_pause() -> Result<bool, String> {
     Ok(false)
-}
-
-#[cfg(windows)]
-#[tauri::command]
-async fn skip_next() -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
-
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-            && let Ok(session_manager) = op.get()
-            && let Ok(current_session) = session_manager.GetCurrentSession()
-        {
-            let _ = current_session.TrySkipNextAsync();
-            return Ok(true);
-        }
-        Ok(false)
-    })
-    .await
-    .map_err(|e| e.to_string())?
 }
 
 #[cfg(not(windows))]
@@ -192,42 +192,10 @@ async fn skip_next() -> Result<bool, String> {
     Ok(false)
 }
 
-#[cfg(windows)]
-#[tauri::command]
-async fn skip_previous() -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
-
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-            && let Ok(session_manager) = op.get()
-            && let Ok(current_session) = session_manager.GetCurrentSession()
-        {
-            let _ = current_session.TrySkipPreviousAsync();
-            return Ok(true);
-        }
-        Ok(false)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
 #[cfg(not(windows))]
 #[tauri::command]
 async fn skip_previous() -> Result<bool, String> {
     Ok(false)
-}
-
-/// Sessão de mídia atual da GSMTC, se houver.
-#[cfg(windows)]
-fn current_media_session()
--> Option<windows::Media::Control::GlobalSystemMediaTransportControlsSession> {
-    use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
-    GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-        .ok()?
-        .get()
-        .ok()?
-        .GetCurrentSession()
-        .ok()
 }
 
 /// Pula para `position_ms` na faixa atual.
@@ -386,43 +354,114 @@ fn set_hot_rect(state: tauri::State<HotState>, rect: HotRect) {
     }
 }
 
+/// Tamanho lógico da janela do notch (o frontend desenha numa área de 640 de largura).
+const WIN_W: f64 = 640.0;
+const WIN_H: f64 = 240.0;
+
+/// Ritmo da thread que acompanha o cursor: rápido só com o cursor perto do notch.
+const TICK_NEAR: std::time::Duration = std::time::Duration::from_millis(16);
+const TICK_FAR: std::time::Duration = std::time::Duration::from_millis(120);
+const TICK_HIDDEN: std::time::Duration = std::time::Duration::from_millis(500);
+/// Folga, em px lógicos, em volta da janela que já conta como "perto".
+const NEAR_MARGIN: f64 = 48.0;
+const GEOMETRY_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+const FULLSCREEN_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// O cursor (em px lógicos da janela) está na janela ou a até `margin` dela?
+pub fn is_near(x: f64, y: f64, w: f64, h: f64, margin: f64) -> bool {
+    x >= -margin && x <= w + margin && y >= -margin && y <= h + margin
+}
+
 /// Fora do notch a janela deixa os cliques passarem; como ela então não recebe eventos de mouse,
 /// o cursor é acompanhado aqui e o frontend é avisado com o evento "notch-hover".
+/// A mesma thread esconde o notch enquanto algum app está em tela cheia.
 #[cfg(windows)]
 fn watch_cursor(app: tauri::AppHandle) {
+    use std::time::Instant;
     use tauri::Emitter;
-    use windows::Win32::Foundation::POINT;
-    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    use windows::Win32::Foundation::{HWND, POINT};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetCursorPos, SW_HIDE, SW_SHOWNOACTIVATE, ShowWindow,
+    };
 
     std::thread::spawn(move || {
+        let Some(window) = app.get_webview_window("main") else {
+            return;
+        };
+        let Ok(hwnd) = window.hwnd() else {
+            return;
+        };
+        let hwnd = HWND(hwnd.0 as _);
+        let _ = window.set_ignore_cursor_events(true);
+
         let mut inside = false;
-        if let Some(w) = app.get_webview_window("main") {
-            let _ = w.set_ignore_cursor_events(true);
-        }
+        let mut hidden = false;
+        let mut tick = TICK_FAR;
+        // posição e escala mudam raramente: lidas no máximo 1x por segundo
+        let mut geometry: Option<((i32, i32), f64)> = None;
+        let mut geometry_at = Instant::now();
+        let mut fullscreen_at = Instant::now();
+
         loop {
-            std::thread::sleep(std::time::Duration::from_millis(16));
-            let Some(window) = app.get_webview_window("main") else {
+            std::thread::sleep(tick);
+            let now = Instant::now();
+
+            if now.duration_since(fullscreen_at) >= FULLSCREEN_EVERY {
+                fullscreen_at = now;
+                let hide = app
+                    .state::<settings::SettingsState>()
+                    .get()
+                    .hide_in_fullscreen
+                    && fullscreen::detect(hwnd);
+                if hide != hidden {
+                    hidden = hide;
+                    // ShowWindow direto: o show() do Tauri ativaria a janela e roubaria o foco
+                    let _ = unsafe {
+                        ShowWindow(hwnd, if hidden { SW_HIDE } else { SW_SHOWNOACTIVATE })
+                    };
+                    if hidden && inside {
+                        inside = false;
+                        let _ = window.set_ignore_cursor_events(true);
+                        let _ = window.emit("notch-hover", false);
+                    }
+                }
+            }
+            if hidden {
+                tick = TICK_HIDDEN;
+                continue;
+            }
+
+            if geometry.is_none() || now.duration_since(geometry_at) >= GEOMETRY_EVERY {
+                if let (Ok(pos), Ok(scale)) = (window.outer_position(), window.scale_factor()) {
+                    geometry = Some(((pos.x, pos.y), scale));
+                }
+                geometry_at = now;
+            }
+            let Some((pos, scale)) = geometry else {
                 continue;
             };
             let mut p = POINT::default();
             if unsafe { GetCursorPos(&mut p) }.is_err() {
                 continue;
             }
-            let (Ok(pos), Ok(scale)) = (window.outer_position(), window.scale_factor()) else {
-                continue;
+            let (lx, ly) = cursor_to_window_logical((p.x, p.y), pos, scale);
+            tick = if inside || is_near(lx, ly, WIN_W, WIN_H, NEAR_MARGIN) {
+                TICK_NEAR
+            } else {
+                TICK_FAR
             };
-            let (lx, ly) = cursor_to_window_logical((p.x, p.y), (pos.x, pos.y), scale);
+
             let r = app
                 .state::<HotState>()
                 .0
                 .lock()
                 .map(|r| *r)
                 .unwrap_or_default();
-            let now = r.contains(lx, ly);
-            if now != inside {
-                inside = now;
-                let _ = window.set_ignore_cursor_events(!now);
-                let _ = window.emit("notch-hover", now);
+            let over = r.contains(lx, ly);
+            if over != inside {
+                inside = over;
+                let _ = window.set_ignore_cursor_events(!over);
+                let _ = window.emit("notch-hover", over);
             }
         }
     });
@@ -439,8 +478,6 @@ fn setup_window_overlay(window: &tauri::WebviewWindow) {
 
     // Tamanho em px lógicos (o frontend desenha numa área de 640 de largura) e centralizado
     // no monitor principal em px físicos, para funcionar com qualquer escala do Windows.
-    const WIN_W: f64 = 640.0;
-    const WIN_H: f64 = 240.0;
     let _ = window.set_size(LogicalSize::new(WIN_W, WIN_H));
     if let Ok(Some(mon)) = window.primary_monitor() {
         let x = centered_x(
@@ -470,6 +507,48 @@ fn setup_window_overlay(window: &tauri::WebviewWindow) {
     }
 }
 
+#[tauri::command]
+fn get_settings(state: tauri::State<settings::SettingsState>) -> settings::Settings {
+    state.get()
+}
+
+/// Aplica um patch parcial, salva no disco e avisa todas as janelas.
+#[tauri::command]
+fn update_settings(
+    app: tauri::AppHandle,
+    state: tauri::State<settings::SettingsState>,
+    patch: serde_json::Value,
+) -> Result<settings::Settings, String> {
+    use tauri::Emitter;
+    let updated = {
+        let mut current = state.current.lock().map_err(|e| e.to_string())?;
+        let updated = settings::merge(&current, &patch)?;
+        settings::save(&state.path, &updated).map_err(|e| e.to_string())?;
+        *current = updated.clone();
+        updated
+    };
+    let _ = app.emit(settings::CHANGED_EVENT, &updated);
+    Ok(updated)
+}
+
+/// Abre a janela de configurações (também acessível pela bandeja).
+/// Precisa ser `async`: criar janela num comando síncrono trava a thread principal no Windows.
+#[tauri::command]
+async fn open_settings(app: tauri::AppHandle) -> Result<(), String> {
+    settings::open_window(&app).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_autostart(app: tauri::AppHandle) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_autostart(app: tauri::AppHandle, enabled: bool) -> bool {
+    tray::set_autostart(&app, enabled)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -491,9 +570,18 @@ pub fn run() {
             open_source_app,
             get_volume,
             set_volume,
-            set_muted
+            set_muted,
+            get_settings,
+            update_settings,
+            get_autostart,
+            set_autostart,
+            open_settings
         ])
         .setup(|app| {
+            let config_dir = app.path().app_config_dir()?;
+            app.manage(settings::SettingsState::load_from(
+                config_dir.join(settings::FILE_NAME),
+            ));
             if let Some(window) = app.get_webview_window("main") {
                 #[cfg(windows)]
                 setup_window_overlay(&window);
@@ -543,6 +631,14 @@ mod tests {
             cursor_to_window_logical((1450, 45), (1000, 0), 1.5),
             (300.0, 30.0)
         );
+    }
+
+    #[test]
+    fn cursor_near_the_window_counts_as_near() {
+        assert!(is_near(320.0, 10.0, WIN_W, WIN_H, NEAR_MARGIN));
+        assert!(is_near(-40.0, 250.0, WIN_W, WIN_H, NEAR_MARGIN));
+        assert!(!is_near(-60.0, 10.0, WIN_W, WIN_H, NEAR_MARGIN));
+        assert!(!is_near(320.0, 900.0, WIN_W, WIN_H, NEAR_MARGIN));
     }
 
     // Regressão: a janela era posicionada com 600 px físicos, o que a cortava com escala > 100 %.
