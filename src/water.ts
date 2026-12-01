@@ -42,3 +42,16 @@ export function shouldRemindWater(
   if (intervalMin <= 0 || ml >= goalMl || isQuietHour(now)) return false;
   return now.getTime() - lastAt >= intervalMin * 60_000;
 }
+
+/** Desfaz um copo (por exemplo, um toque sem querer), sem ficar abaixo de zero. */
+export function removeCup(saved: WaterDay | undefined, cupMl: number, now: Date): WaterDay {
+  const w = todayWater(saved, now);
+  return { ...w, ml: Math.max(0, w.ml - cupMl) };
+}
+
+const LITERS = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+
+/** 1250 → "1,25 L" */
+export function formatLiters(ml: number): string {
+  return `${LITERS.format(ml / 1000)} L`;
+}
