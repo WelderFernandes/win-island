@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatTime, progressFraction, seekPosition, volumeIcon } from "./player";
+import {
+  formatTime,
+  keepIfEqual,
+  mergeMedia,
+  pollInterval,
+  progressFraction,
+  seekPosition,
+  volumeIcon,
+  type MediaLike,
+} from "./player";
 
 describe("formatTime", () => {
   it("formata minutos e segundos com dois dígitos nos segundos", () => {
@@ -58,5 +67,54 @@ describe("volumeIcon", () => {
     expect(volumeIcon(0.3, false)).toBe("low");
     expect(volumeIcon(0.5, false)).toBe("low");
     expect(volumeIcon(0.51, false)).toBe("high");
+  });
+});
+
+describe("mergeMedia", () => {
+  const base: MediaLike = {
+    title: "A",
+    artist: "B",
+    is_playing: true,
+    has_media: true,
+    thumbnail_base64: "data:image/png;base64,AA",
+    art_key: "B\u001fA",
+    position_ms: 1000,
+    duration_ms: 9000,
+  };
+
+  it("mantém a capa que já tinha quando a faixa é a mesma", () => {
+    const next = mergeMedia(base, { ...base, thumbnail_base64: null, position_ms: 2000 });
+    expect(next.thumbnail_base64).toBe(base.thumbnail_base64);
+    expect(next.position_ms).toBe(2000);
+  });
+
+  it("troca a capa quando a faixa muda", () => {
+    const next = mergeMedia(base, { ...base, art_key: "C\u001fD", thumbnail_base64: null });
+    expect(next.thumbnail_base64).toBeNull();
+  });
+
+  it("devolve o mesmo objeto quando nada mudou, para o React não redesenhar", () => {
+    expect(mergeMedia(base, { ...base, thumbnail_base64: null })).toBe(base);
+  });
+});
+
+describe("pollInterval", () => {
+  it("consulta a cada segundo tocando e com menos frequência parado", () => {
+    expect(pollInterval(true)).toBe(1000);
+    expect(pollInterval(false)).toBeGreaterThan(1000);
+  });
+});
+
+describe("keepIfEqual", () => {
+  it("mantém o objeto anterior quando os valores são iguais", () => {
+    const prev = { level: 0.5, muted: false };
+    expect(keepIfEqual(prev, { level: 0.5, muted: false })).toBe(prev);
+  });
+
+  it("troca quando algum valor ou campo muda", () => {
+    const prev = { level: 0.5, muted: false };
+    const next = { level: 0.6, muted: false };
+    expect(keepIfEqual(prev, next)).toBe(next);
+    expect(keepIfEqual<Record<string, unknown>>(prev, { level: 0.5 })).not.toBe(prev);
   });
 });

@@ -56,6 +56,11 @@ impl ArtCache {
     }
 }
 
+/// Capa a enviar ao frontend: nada se ele já tem a capa desta faixa (`known`).
+pub fn art_for_client(art: Option<String>, key: &str, known: Option<&str>) -> Option<String> {
+    if known == Some(key) { None } else { art }
+}
+
 /// Chave de cache de uma faixa.
 pub fn track_key(title: &str, artist: &str) -> String {
     format!("{artist}\u{1f}{title}")
@@ -156,6 +161,14 @@ mod tests {
         assert_eq!(cache.get_or_load("a", load), None);
         assert_eq!(cache.get_or_load("a", load), None);
         assert_eq!(calls.get(), 1);
+    }
+
+    #[test]
+    fn art_is_not_resent_when_the_client_already_has_it() {
+        let art = Some("data:image/png;base64,AA".to_owned());
+        assert_eq!(art_for_client(art.clone(), "a", Some("a")), None);
+        assert_eq!(art_for_client(art.clone(), "a", Some("b")), art);
+        assert_eq!(art_for_client(art.clone(), "a", None), art);
     }
 
     #[test]

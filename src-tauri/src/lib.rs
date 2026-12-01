@@ -18,6 +18,8 @@ pub struct MediaSessionInfo {
     pub is_playing: bool,
     pub has_media: bool,
     pub thumbnail_base64: Option<String>,
+    /// Faixa a que a capa pertence; o frontend devolve em `known_art_key` para não receber a capa de novo.
+    pub art_key: Option<String>,
     /// Posição atual da faixa (ms), já projetada se estiver tocando.
     pub position_ms: u64,
     /// Duração da faixa (ms); 0 quando o player não informa.
@@ -31,57 +33,64 @@ pub struct SystemStatusInfo {
     pub has_battery: bool,
 }
 
+/// Gerenciador de sessões de mídia do Windows, criado uma vez e reaproveitado
+/// (criar a cada consulta custava uma chamada WinRT assíncrona por segundo).
+#[cfg(windows)]
+fn media_manager()
+-> Option<windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager> {
+    use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager as Manager;
+    static MANAGER: std::sync::OnceLock<Manager> = std::sync::OnceLock::new();
+    if let Some(manager) = MANAGER.get() {
+        return Some(manager.clone());
+    }
+    let manager = Manager::RequestAsync().ok()?.get().ok()?;
+    Some(MANAGER.get_or_init(|| manager).clone())
+}
+
+/// Sessão de mídia atual da GSMTC, se houver.
+#[cfg(windows)]
+fn current_media_session()
+-> Option<windows::Media::Control::GlobalSystemMediaTransportControlsSession> {
+    media_manager()?.GetCurrentSession().ok()
+}
+
+/// `known_art_key`: a faixa cuja capa o frontend já tem; nesse caso a capa não é reenviada.
 #[cfg(windows)]
 #[tauri::command]
-async fn get_media_info() -> Result<MediaSessionInfo, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
+async fn get_media_info(known_art_key: Option<String>) -> Result<MediaSessionInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status;
 
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-            && let Ok(session_manager) = op.get()
-            && let Ok(current_session) = session_manager.GetCurrentSession()
+        if let Some(session) = current_media_session()
+            && let Ok(props) = session.TryGetMediaPropertiesAsync().and_then(|op| op.get())
         {
-            let is_playing = if let Ok(playback_info) = current_session.GetPlaybackInfo() {
-                if let Ok(status) = playback_info.PlaybackStatus() {
-                    status == windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing
-                } else {
-                    false
-                }
-            } else {
-                false
-            };
+            let is_playing = session
+                .GetPlaybackInfo()
+                .and_then(|info| info.PlaybackStatus())
+                .is_ok_and(|status| status == Status::Playing);
+            let title = props.Title().map(|s| s.to_string()).unwrap_or_default();
+            let artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
+            let timeline = timeline::read(&session)
+                .map(|raw| timeline::current(raw, timeline::now_ticks(), is_playing))
+                .unwrap_or_default();
+            let art_key = media_art::track_key(&title, &artist);
+            let art = ALBUM_ART.get_or_load(&art_key, || media_art::read_thumbnail(&props));
 
-            if let Ok(media_properties_op) = current_session.TryGetMediaPropertiesAsync()
-                && let Ok(props) = media_properties_op.get()
-            {
-                let title = props.Title().map(|s| s.to_string()).unwrap_or_default();
-                let artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
-                let timeline = timeline::read(&current_session)
-                    .map(|raw| timeline::current(raw, timeline::now_ticks(), is_playing))
-                    .unwrap_or_default();
-                let thumbnail_base64 = ALBUM_ART
-                    .get_or_load(&media_art::track_key(&title, &artist), || {
-                        media_art::read_thumbnail(&props)
-                    });
-
-                return Ok(MediaSessionInfo {
-                    title: if title.is_empty() { "Desconhecido".to_string() } else { title },
-                    artist: if artist.is_empty() { "Artista Desconhecido".to_string() } else { artist },
-                    is_playing,
-                    has_media: true,
-                    thumbnail_base64,
-                    position_ms: timeline.position_ms,
-                    duration_ms: timeline.duration_ms,
-                });
-            }
+            return Ok(MediaSessionInfo {
+                title: if title.is_empty() { "Desconhecido".to_string() } else { title },
+                artist: if artist.is_empty() { "Artista Desconhecido".to_string() } else { artist },
+                is_playing,
+                has_media: true,
+                thumbnail_base64: media_art::art_for_client(art, &art_key, known_art_key.as_deref()),
+                art_key: Some(art_key),
+                position_ms: timeline.position_ms,
+                duration_ms: timeline.duration_ms,
+            });
         }
 
         Ok(MediaSessionInfo {
             title: "Nenhuma mídia".to_string(),
             artist: "Windows Media".to_string(),
-            is_playing: false,
-            has_media: false,
-            thumbnail_base64: None,
             ..Default::default()
         })
     })
@@ -91,13 +100,10 @@ async fn get_media_info() -> Result<MediaSessionInfo, String> {
 
 #[cfg(not(windows))]
 #[tauri::command]
-async fn get_media_info() -> Result<MediaSessionInfo, String> {
+async fn get_media_info(_known_art_key: Option<String>) -> Result<MediaSessionInfo, String> {
     Ok(MediaSessionInfo {
         title: "Mock Title".to_string(),
         artist: "Mock Artist".to_string(),
-        is_playing: false,
-        has_media: false,
-        thumbnail_base64: None,
         ..Default::default()
     })
 }
@@ -143,48 +149,40 @@ fn get_system_status() -> Result<SystemStatusInfo, String> {
     })
 }
 
+/// Roda um comando de transporte (play/pause, próxima, anterior) na sessão atual.
 #[cfg(windows)]
-#[tauri::command]
-async fn toggle_play_pause() -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
-
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-            && let Ok(session_manager) = op.get()
-            && let Ok(current_session) = session_manager.GetCurrentSession()
-        {
-            let _ = current_session.TryTogglePlayPauseAsync();
-            return Ok(true);
-        }
-        Ok(false)
+async fn transport(
+    action: fn(&windows::Media::Control::GlobalSystemMediaTransportControlsSession) -> bool,
+) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(current_media_session().is_some_and(|s| action(&s)))
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn toggle_play_pause() -> Result<bool, String> {
+    transport(|s| s.TryTogglePlayPauseAsync().is_ok()).await
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn skip_next() -> Result<bool, String> {
+    transport(|s| s.TrySkipNextAsync().is_ok()).await
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn skip_previous() -> Result<bool, String> {
+    transport(|s| s.TrySkipPreviousAsync().is_ok()).await
 }
 
 #[cfg(not(windows))]
 #[tauri::command]
 async fn toggle_play_pause() -> Result<bool, String> {
     Ok(false)
-}
-
-#[cfg(windows)]
-#[tauri::command]
-async fn skip_next() -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
-
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-            && let Ok(session_manager) = op.get()
-            && let Ok(current_session) = session_manager.GetCurrentSession()
-        {
-            let _ = current_session.TrySkipNextAsync();
-            return Ok(true);
-        }
-        Ok(false)
-    })
-    .await
-    .map_err(|e| e.to_string())?
 }
 
 #[cfg(not(windows))]
@@ -193,42 +191,10 @@ async fn skip_next() -> Result<bool, String> {
     Ok(false)
 }
 
-#[cfg(windows)]
-#[tauri::command]
-async fn skip_previous() -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
-
-        if let Ok(op) = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-            && let Ok(session_manager) = op.get()
-            && let Ok(current_session) = session_manager.GetCurrentSession()
-        {
-            let _ = current_session.TrySkipPreviousAsync();
-            return Ok(true);
-        }
-        Ok(false)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
 #[cfg(not(windows))]
 #[tauri::command]
 async fn skip_previous() -> Result<bool, String> {
     Ok(false)
-}
-
-/// Sessão de mídia atual da GSMTC, se houver.
-#[cfg(windows)]
-fn current_media_session()
--> Option<windows::Media::Control::GlobalSystemMediaTransportControlsSession> {
-    use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
-    GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-        .ok()?
-        .get()
-        .ok()?
-        .GetCurrentSession()
-        .ok()
 }
 
 /// Pula para `position_ms` na faixa atual.

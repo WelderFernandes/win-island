@@ -29,3 +29,40 @@ export function volumeIcon(level: number, muted: boolean): VolumeIcon {
   if (muted || level <= 0) return "muted";
   return level <= 0.5 ? "low" : "high";
 }
+
+/** Campos da mídia vindos do Rust (`MediaSessionInfo`). */
+export interface MediaLike {
+  title: string;
+  artist: string;
+  is_playing: boolean;
+  has_media: boolean;
+  thumbnail_base64?: string | null;
+  art_key?: string | null;
+  position_ms?: number;
+  duration_ms?: number;
+}
+
+/**
+ * Junta a resposta nova com a anterior. O Rust só reenvia a capa quando a faixa muda,
+ * então a capa anterior é mantida se a faixa (`art_key`) for a mesma. Se nada mudou,
+ * devolve o objeto anterior, para o React não redesenhar.
+ */
+export function mergeMedia<T extends MediaLike>(prev: T, next: T): T {
+  const merged =
+    next.art_key && next.art_key === prev.art_key && next.thumbnail_base64 == null
+      ? { ...next, thumbnail_base64: prev.thumbnail_base64 }
+      : next;
+  return keepIfEqual(prev, merged);
+}
+
+/** Devolve `prev` se `next` tem exatamente os mesmos campos e valores (comparação rasa). */
+export function keepIfEqual<T extends object>(prev: T, next: T): T {
+  const keys = Object.keys(next) as (keyof T)[];
+  const same = keys.length === Object.keys(prev).length && keys.every((k) => next[k] === prev[k]);
+  return same ? prev : next;
+}
+
+/** Intervalo de consulta da mídia: 1 s tocando (o progresso anda), mais espaçado parado. */
+export function pollInterval(isPlaying: boolean): number {
+  return isPlaying ? 1000 : 2500;
+}

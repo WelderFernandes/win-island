@@ -14,7 +14,16 @@ import {
   VolumeX,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { formatTime, progressFraction, seekPosition, volumeIcon } from "./player";
+import {
+  formatTime,
+  keepIfEqual,
+  mergeMedia,
+  pollInterval,
+  progressFraction,
+  seekPosition,
+  volumeIcon,
+  type MediaLike,
+} from "./player";
 import { listen } from "@tauri-apps/api/event";
 import {
   CLOSED_MEDIA,
@@ -39,15 +48,7 @@ import {
 } from "./notch";
 import "./App.css";
 
-interface MediaSessionInfo {
-  title: string;
-  artist: string;
-  is_playing: boolean;
-  has_media: boolean;
-  thumbnail_base64?: string | null;
-  position_ms?: number;
-  duration_ms?: number;
-}
+type MediaSessionInfo = MediaLike;
 
 interface SystemStatusInfo {
   battery_percent: number;
@@ -265,21 +266,38 @@ export default function App() {
   }, [mode, m, spring, sendHotRect]);
 
   // ---- dados do Windows ----------------------------------------------------------------------
+  // Consulta 1x/s tocando e com menos frequência parado; pausa com a janela escondida
+  // (tela cheia). A capa só vem quando a faixa muda, e nada redesenha se nada mudou.
+  const artKeyRef = useRef<string | null>(null);
   useEffect(() => {
     if (!IN_TAURI) return;
-    const fetchStatus = async () => {
-      try {
-        setMediaInfo(await invoke<MediaSessionInfo>("get_media_info"));
-        setSystemStatus(await invoke<SystemStatusInfo>("get_system_status"));
-        const vol = await invoke<VolumeInfo | null>("get_volume");
-        if (Date.now() - volumeTouchedAt.current > VOLUME_HOLD_MS) setVolume(vol);
-      } catch (err) {
-        console.error("Erro ao obter status do Windows:", err);
+    let timer: number | undefined;
+    let stopped = false;
+    const tick = async () => {
+      let playing = false;
+      if (!document.hidden) {
+        try {
+          const next = await invoke<MediaSessionInfo>("get_media_info", { knownArtKey: artKeyRef.current });
+          artKeyRef.current = next.art_key ?? null;
+          playing = next.is_playing;
+          setMediaInfo((prev) => mergeMedia(prev, next));
+          const sys = await invoke<SystemStatusInfo>("get_system_status");
+          setSystemStatus((prev) => keepIfEqual(prev, sys));
+          const vol = await invoke<VolumeInfo | null>("get_volume");
+          if (vol && Date.now() - volumeTouchedAt.current > VOLUME_HOLD_MS) {
+            setVolume((prev) => (prev ? keepIfEqual(prev, vol) : vol));
+          }
+        } catch (err) {
+          console.error("Erro ao obter status do Windows:", err);
+        }
       }
+      if (!stopped) timer = window.setTimeout(tick, pollInterval(playing));
     };
-    fetchStatus();
-    const interval = setInterval(fetchStatus, 1000);
-    return () => clearInterval(interval);
+    tick();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const cmd = (name: string, after?: () => void) => async (e: React.MouseEvent) => {
