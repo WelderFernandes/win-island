@@ -8,6 +8,7 @@ import {
   Music,
   ListTodo,
   Timer,
+  GlassWater,
   Battery,
   BatteryCharging,
   X,
@@ -33,12 +34,13 @@ import { useAccent } from "./accent";
 import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import { normalizePages, type PageId } from "./pages";
-import { usePomodoro, useTodos } from "./productivity";
+import { usePomodoro, useTodos, useWater } from "./productivity";
 import TodoPage from "./pages/TodoPage";
 import TimerPage from "./pages/TimerPage";
+import WaterPage from "./pages/WaterPage";
 
-// Páginas já implementadas no notch (as outras aparecem quando ganharem uma tela).
-const PAGE_ICONS: Partial<Record<PageId, typeof Music>> = { music: Music, todo: ListTodo, timer: Timer };
+// Ícone de cada página na barra de abas.
+const PAGE_ICONS: Record<PageId, typeof Music> = { music: Music, todo: ListTodo, timer: Timer, water: GlassWater };
 const PAGE_TITLES: Record<PageId, string> = { music: "Música", todo: "Tarefas", timer: "Pomodoro", water: "Água" };
 import {
   CLOSED_MEDIA,
@@ -166,6 +168,10 @@ export default function App() {
   const todos = useTodos(notify);
   const pomodoro = usePomodoro(
     { focusMin: settings.pomodoro_focus_min, breakMin: settings.pomodoro_break_min },
+    notify,
+  );
+  const water = useWater(
+    { goalMl: settings.water_goal_ml, cupMl: settings.water_cup_ml, reminderMin: settings.water_reminder_min },
     notify,
   );
   const lw = useMotionValue(notchWide ? 1 : 0);
@@ -322,16 +328,18 @@ export default function App() {
   const setHover = useCallback((on: boolean) => go(on ? "enter" : "leave"), [go]);
 
   const onStageClick = () => {
-    // clicar num aviso abre a página de onde ele veio
+    // clicar num aviso abre o player na página de onde ele veio, mesmo a partir do descanso
     if (alert) {
       if (alert.page) setPage(alert.page);
       setAlert(null);
+      go("click");
+      return;
     }
     if (stageRef.current !== "rest") go("click");
   };
 
-  // páginas visíveis = configuradas e já implementadas; se a atual sumir, volta para a música
-  const pages = normalizePages(settings.pages).filter((id) => PAGE_ICONS[id]);
+  // páginas visíveis, na ordem das configurações; se a atual for escondida, volta para a música
+  const pages = normalizePages(settings.pages);
   useEffect(() => {
     if (!pages.includes(page)) setPage("music");
   }, [pages, page]);
@@ -550,7 +558,7 @@ export default function App() {
           <div className="tabs" role="tablist" aria-label="Páginas">
             {pages.length > 1 &&
               pages.map((id) => {
-                const Icon = PAGE_ICONS[id]!;
+                const Icon = PAGE_ICONS[id];
                 return (
                   <button
                     key={id}
@@ -688,6 +696,11 @@ export default function App() {
         {page === "timer" && (
           <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
             <TimerPage api={pomodoro} />
+          </div>
+        )}
+        {page === "water" && (
+          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
+            <WaterPage api={water} />
           </div>
         )}
       </div>

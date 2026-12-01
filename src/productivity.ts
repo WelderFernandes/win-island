@@ -14,6 +14,7 @@ import {
   type PomodoroState,
 } from "./pomodoro";
 import { addTodo, dayKey, dueTodos, markNotified, pruneOld, removeTodo, toggleTodo, type Todo } from "./todo";
+import { addCup, removeCup, shouldRemindWater, todayWater, type WaterDay } from "./water";
 
 export type Notify = (text: string, page?: PageId) => void;
 
@@ -102,5 +103,54 @@ export function usePomodoro(durations: PomodoroDurations, notify: Notify): Pomod
     start: useCallback(() => setState((p) => startPomodoro(p, Date.now())), [setState]),
     pause: useCallback(() => setState((p) => pausePomodoro(p, Date.now())), [setState]),
     reset: useCallback(() => setState((p) => resetPomodoro(p, { focusMin, breakMin })), [setState, focusMin, breakMin]),
+  };
+}
+
+export interface WaterSettings {
+  goalMl: number;
+  cupMl: number;
+  reminderMin: number;
+}
+
+export interface WaterApi {
+  ml: number;
+  goalMl: number;
+  cupMl: number;
+  reminderMin: number;
+  /** Último copo ou lembrete (ms), base do próximo lembrete. */
+  lastAt: number;
+  drink: () => void;
+  undo: () => void;
+}
+
+/** Água do dia salva no computador; lembra no notch a cada intervalo (nunca à noite). */
+export function useWater({ goalMl, cupMl, reminderMin }: WaterSettings, notify: Notify): WaterApi {
+  const [saved, setSaved] = useStoredState<WaterDay>("water", todayWater(undefined, new Date()));
+  const [lastAt, setLastAt] = useStoredState<number>("water-last", Date.now());
+  const day = todayWater(saved, new Date());
+
+  useEffect(() => {
+    const check = () => {
+      const now = new Date();
+      if (!shouldRemindWater(lastAt, now, reminderMin, todayWater(saved, now).ml, goalMl)) return;
+      notify("💧 Hora de beber água", "water");
+      setLastAt(now.getTime());
+    };
+    check();
+    const id = window.setInterval(check, 60_000);
+    return () => window.clearInterval(id);
+  }, [lastAt, saved, reminderMin, goalMl, notify, setLastAt]);
+
+  return {
+    ml: day.ml,
+    goalMl,
+    cupMl,
+    reminderMin,
+    lastAt,
+    drink: useCallback(() => {
+      setSaved((w) => addCup(w, cupMl, new Date()));
+      setLastAt(Date.now());
+    }, [cupMl, setSaved, setLastAt]),
+    undo: useCallback(() => setSaved((w) => removeCup(w, cupMl, new Date())), [cupMl, setSaved]),
   };
 }

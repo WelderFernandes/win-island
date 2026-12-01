@@ -559,3 +559,77 @@ body,
   font-size: 11.5px;
   color: rgba(255, 255, 255, 0.5);
 }
+
+/* água */
+.water {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.water-amount {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.water-ml {
+  font-size: 30px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.water-goal {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.water-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.water-bar div {
+  height: 100%;
+  border-radius: 3px;
+  background: #4fc3f7;
+  transition: width 0.4s ease;
+}
+
+.water-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.water-undo:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.water-drink {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 16px;
+  background: rgba(79, 195, 247, 0.18);
+  color: #b3e5fc;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.water-drink:hover {
+  background: rgba(79, 195, 247, 0.28);
+}
+
+.water-hint {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.5);
+}

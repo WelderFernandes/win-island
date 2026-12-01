@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addCup, isQuietHour, shouldRemindWater, todayWater, waterProgress } from "./water";
+import {
+  addCup,
+  formatLiters,
+  isQuietHour,
+  removeCup,
+  shouldRemindWater,
+  todayWater,
+  waterProgress,
+} from "./water";
 
 const at = (h: number, m = 0) => new Date(2026, 11, 1, h, m);
 
@@ -39,5 +47,21 @@ describe("lembrete de água", () => {
     expect(isQuietHour(at(7, 59))).toBe(true);
     expect(isQuietHour(at(8))).toBe(false);
     expect(isQuietHour(at(21, 59))).toBe(false);
+  });
+});
+
+describe("removeCup", () => {
+  it("desfaz o último copo sem ficar negativo", () => {
+    expect(removeCup({ date: "2026-12-01", ml: 500 }, 250, at(9)).ml).toBe(250);
+    expect(removeCup({ date: "2026-12-01", ml: 100 }, 250, at(9)).ml).toBe(0);
+  });
+});
+
+describe("formatLiters", () => {
+  it("mostra litros com vírgula, sem zeros sobrando", () => {
+    expect(formatLiters(0)).toBe("0 L");
+    expect(formatLiters(1250)).toBe("1,25 L");
+    expect(formatLiters(2000)).toBe("2 L");
+    expect(formatLiters(500)).toBe("0,5 L");
   });
 });
