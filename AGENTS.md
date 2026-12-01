@@ -7,7 +7,8 @@
 
 ## Git & Release Standards
 - All commits must strictly follow **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`).
-- Releases are triggered by git tags matching `v*.*.*`.
+- **Branch flow:** `develop` is the integration branch. Branch off `develop` and open every feature/fix/chore/docs PR against `develop`. Open a PR into `main` **only** to ship a new version (`develop` → `main` with version bump + CHANGELOG release section). See [CONTRIBUTING.md](./CONTRIBUTING.md).
+- Releases are triggered by git tags matching `v*.*.*`, created on `main` after the release PR is merged.
 - Always keep [CHANGELOG.md](./CHANGELOG.md) updated before creating release tags.
 
 ## Window Overlay Rules (Tauri v2)

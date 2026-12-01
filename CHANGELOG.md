@@ -10,6 +10,9 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Checksums dos instaladores:** cada release passa a publicar `SHA256SUMS.txt` com os hashes SHA-256 dos instaladores `.msi` e `.exe`.
 - **Governança do projeto:** licença Apache 2.0 (`LICENSE`), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md`, templates de issue e de Pull Request e badges no README.
 
+### Changed
+- **Fluxo de branches:** o trabalho do dia a dia passa a ser integrado na branch `develop`; a `main` só recebe Pull Requests de release (`develop` → `main`).
+
 ### Fixed
 - **Correção das notas da v0.1.0:** duas funcionalidades listadas na v0.1.0 não estavam de fato ativas naquela versão:
   - *Capas de Álbuns Reais (Artwork):* `get_media_info` sempre retorna `thumbnail_base64: None`, então a capa do álbum nunca é exibida.
