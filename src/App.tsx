@@ -250,6 +250,13 @@ export default function App() {
   };
   const togglePlay = cmd("toggle_play_pause", () => setMediaInfo((p) => ({ ...p, is_playing: !p.is_playing })));
 
+  // No player expandido, a capa leva ao app que está tocando; nos outros estágios o clique só expande.
+  const onCoverClick = (e: React.MouseEvent) => {
+    if (stageRef.current !== "expanded" || !mediaInfo.has_media) return;
+    e.stopPropagation();
+    if (IN_TAURI) invoke("open_source_app").catch(console.error);
+  };
+
   const onSeek = (e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation();
     const bar = e.currentTarget.getBoundingClientRect();
@@ -290,7 +297,7 @@ export default function App() {
           )}
         </div>
 
-        <div className="hero" ref={heroRef}>
+        <div className="hero" ref={heroRef} onClick={onCoverClick} title="Abrir o player">
           {cover}
         </div>
 
