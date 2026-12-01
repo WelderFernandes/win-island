@@ -6,7 +6,7 @@ export const WIN_W = 640; // largura lógica da janela (tauri.conf.json)
 export const CX = WIN_W / 2;
 
 export const OPEN = { w: 520, h: 172 };
-export const CLOSED_MEDIA = { w: 300, h: 34 };
+export const CLOSED_MEDIA = { w: 160, h: 34 }; // só capa + equalizador; o título aparece no hover
 export const CLOSED_IDLE = { w: 150, h: 30 };
 
 // Molas (massa 1): abrir é um pouco mais solto que fechar.

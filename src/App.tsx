@@ -222,9 +222,8 @@ export default function App() {
       </svg>
 
       <div className="clip" ref={clipRef}>
-        {/* fechado: capa + título + equalizador */}
+        {/* fechado: capa (no .hero) + equalizador */}
         <div className="pill" ref={pillRef}>
-          <span className="pill-title">{mediaInfo.has_media ? mediaInfo.title : ""}</span>
           {mediaInfo.has_media && (
             <div className="eq">
               {[0.4, 0.8, 0.5, 0.9, 0.3].map((hgt, i) => (
