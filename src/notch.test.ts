@@ -199,11 +199,15 @@ describe("hotRect do entalhe", () => {
 });
 
 describe("descanso com a letra no notch", () => {
-  it("alarga o descanso só tocando e com uma linha da letra para mostrar", () => {
+  it("alarga o descanso quando há um texto para mostrar (letra ou aviso)", () => {
     expect(restSize("playing", 240)).toEqual({ w: 240, h: LYRICS_REST.h });
     expect(restSize("playing", null)).toEqual(CLOSED_MEDIA);
-    expect(restSize("paused", 240)).toEqual(MINI);
-    expect(restSize("idle", 240)).toEqual(MINI);
+  });
+
+  it("avisos alargam até o entalhe de quando nada toca", () => {
+    expect(restSize("paused", 240)).toEqual({ w: 240, h: LYRICS_REST.h });
+    expect(restSize("idle", 240)).toEqual({ w: 240, h: LYRICS_REST.h });
+    expect(restSize("idle", null)).toEqual(MINI);
   });
 
   it("a largura acompanha o texto da linha, com espaço para capa e equalizador", () => {

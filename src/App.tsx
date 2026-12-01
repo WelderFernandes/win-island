@@ -6,6 +6,7 @@ import {
   SkipForward,
   SkipBack,
   Music,
+  ListTodo,
   Battery,
   BatteryCharging,
   X,
@@ -31,9 +32,11 @@ import { useAccent } from "./accent";
 import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import { normalizePages, type PageId } from "./pages";
+import { useTodos } from "./productivity";
+import TodoPage from "./pages/TodoPage";
 
 // Páginas já implementadas no notch (as outras aparecem quando ganharem uma tela).
-const PAGE_ICONS: Partial<Record<PageId, typeof Music>> = { music: Music };
+const PAGE_ICONS: Partial<Record<PageId, typeof Music>> = { music: Music, todo: ListTodo };
 const PAGE_TITLES: Record<PageId, string> = { music: "Música", todo: "Tarefas", timer: "Pomodoro", water: "Água" };
 import {
   CLOSED_MEDIA,
@@ -99,6 +102,13 @@ const DEMO_MEDIA: MediaSessionInfo = {
   duration_ms: 214_000,
 };
 
+/** Aviso mostrado no notch por alguns segundos; `page` é aberta ao clicar nele. */
+interface NotchAlert {
+  text: string;
+  page?: PageId;
+}
+const ALERT_MS = 8000;
+
 // Mede a largura de uma linha da letra com a mesma fonte do notch (.pill + .pill-lyric-line).
 const LYRIC_FONT = '600 12.5px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
 let measureCtx: CanvasRenderingContext2D | null = null;
@@ -142,13 +152,23 @@ export default function App() {
   modeRef.current = mode;
   // letra no notch: tocando e com letra encontrada, o descanso se alarga (lw: 0 → 1)
   const notchLyric = settings.show_lyrics && settings.lyrics_in_notch && mode === "playing" && lyrics !== null;
-  const lw = useMotionValue(notchLyric ? 1 : 0);
+  // avisos (lembretes, fim do pomodoro...) também alargam o notch, em qualquer modo
+  const [alert, setAlert] = useState<NotchAlert | null>(null);
+  const alertTimer = useRef<number | undefined>(undefined);
+  const notify = useCallback((text: string, page?: PageId) => {
+    window.clearTimeout(alertTimer.current);
+    setAlert({ text, page });
+    alertTimer.current = window.setTimeout(() => setAlert(null), ALERT_MS);
+  }, []);
+  const notchWide = notchLyric || alert !== null;
+  const todos = useTodos(notify);
+  const lw = useMotionValue(notchWide ? 1 : 0);
   // largura do notch com letra, que acompanha a linha atual (animada com mola)
   const lyw = useMotionValue(LYRICS_REST.w);
   const lyricWidthRef = useRef(LYRICS_REST.w);
   const animLyw = useRef<AnimationPlaybackControls | null>(null);
-  const notchLyricRef = useRef(notchLyric);
-  notchLyricRef.current = notchLyric;
+  const notchWideRef = useRef(notchWide);
+  notchWideRef.current = notchWide;
 
   const pathRef = useRef<SVGPathElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
@@ -174,7 +194,7 @@ export default function App() {
     const compact = media ? COMPACT_MEDIA : COMPACT_IDLE;
     const closed = { w: lerp(rest.w, compact.w, kv), h: lerp(rest.h, compact.h, kv) };
     // capa e equalizador: visíveis no descanso só tocando; no entalhe aparecem ao crescer no hover
-    const show = clamp(Math.max(mv, kv));
+    const show = clamp(Math.max(mv, kv, lwv));
     const { w, h } = sizeAt(q, closed);
     const g = notchPath(w, h);
     pathRef.current?.setAttribute("d", g.d);
@@ -242,7 +262,7 @@ export default function App() {
   const animLw = useRef<AnimationPlaybackControls | null>(null);
 
   const stageHotRect = useCallback(
-    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, modeRef.current, notchLyricRef.current ? lyricWidthRef.current : null)),
+    (stage: Stage) => hotRect(stage === "expanded", stageSize(stage, modeRef.current, notchWideRef.current ? lyricWidthRef.current : null)),
     [],
   );
 
@@ -296,6 +316,11 @@ export default function App() {
   const setHover = useCallback((on: boolean) => go(on ? "enter" : "leave"), [go]);
 
   const onStageClick = () => {
+    // clicar num aviso abre a página de onde ele veio
+    if (alert) {
+      if (alert.page) setPage(alert.page);
+      setAlert(null);
+    }
     if (stageRef.current !== "rest") go("click");
   };
 
@@ -351,9 +376,9 @@ export default function App() {
 
   // Letra no notch ligada/desligada (ou letra encontrada/perdida): alarga ou recolhe com mola.
   useEffect(() => {
-    spring(lw, animLw, notchLyric ? 1 : 0);
+    spring(lw, animLw, notchWide ? 1 : 0);
     sendHotRect(stageRef.current);
-  }, [notchLyric, lw, spring, sendHotRect]);
+  }, [notchWide, lw, spring, sendHotRect]);
 
   // ---- dados do Windows ----------------------------------------------------------------------
   // Consulta 1x/s tocando e com menos frequência parado; pausa com a janela escondida
@@ -448,12 +473,12 @@ export default function App() {
     stage === "expanded" || (notchLyric && stage === "rest"),
   );
   const lyricLine = lyrics && lyricIndex >= 0 ? lyrics[lyricIndex].text : "";
-  const notchLyricText = lyricLine || "♪";
+  const notchText = alert ? alert.text : lyricLine || "♪";
 
   // A largura do notch com letra segue a linha atual, para a letra não ser cortada.
   useEffect(() => {
-    if (!notchLyric) return;
-    const width = lyricRestWidth(measureLyric(notchLyricText));
+    if (!notchWide) return;
+    const width = lyricRestWidth(measureLyric(notchText));
     if (width === lyricWidthRef.current) return;
     lyricWidthRef.current = width;
     animLyw.current?.stop();
@@ -461,7 +486,7 @@ export default function App() {
       ? (lyw.jump(width), null)
       : animate(lyw, width, { type: "spring", ...OPEN_SPRING, mass: 1, restDelta: 0.5 });
     sendHotRect(stageRef.current);
-  }, [notchLyric, notchLyricText, lyw, sendHotRect]);
+  }, [notchWide, notchText, lyw, sendHotRect]);
 
   const cover = mediaInfo.thumbnail_base64 ? (
     <img src={mediaInfo.thumbnail_base64} alt="" />
@@ -489,10 +514,10 @@ export default function App() {
               <span className="pill-title">{mediaInfo.has_media ? mediaInfo.title : "Nenhuma mídia"}</span>
               {settings.show_clock && <span className="pill-time">{formatClock(now)}</span>}
             </span>
-            {notchLyric && (
+            {notchWide && (
               <span className="pill-lyric" ref={lyricRef}>
-                <span className="pill-lyric-line" key={lyricIndex}>
-                  {notchLyricText}
+                <span className="pill-lyric-line" key={alert ? `aviso:${alert.text}` : lyricIndex}>
+                  {notchText}
                 </span>
               </span>
             )}
@@ -646,6 +671,13 @@ export default function App() {
           </div>
         </div>
         </>
+        )}
+
+        {/* outras páginas: área abaixo da barra do topo */}
+        {page === "todo" && (
+          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
+            <TodoPage api={todos} />
+          </div>
         )}
       </div>
     </div>
