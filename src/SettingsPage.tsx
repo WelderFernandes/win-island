@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { IN_TAURI, updateSettings, useSettings, type Settings } from "./settings";
 import "./SettingsPage.css";
 
-type Option = { key: keyof Settings; title: string; hint: string };
+type Option = { key: keyof Settings; title: string; hint: string; requires?: keyof Settings };
 
 const OPTIONS: Option[] = [
   {
@@ -20,6 +20,12 @@ const OPTIONS: Option[] = [
     key: "show_lyrics",
     title: "Letras sincronizadas",
     hint: "Busca a letra no LRCLIB. O título e o artista da faixa são enviados a lrclib.net.",
+  },
+  {
+    key: "lyrics_in_notch",
+    title: "Letra no notch",
+    hint: "Mostra a linha atual da letra direto no notch, sem abrir o player.",
+    requires: "show_lyrics",
   },
   {
     key: "art_colors",
@@ -53,6 +59,7 @@ export default function SettingsPage() {
             title={o.title}
             hint={o.hint}
             checked={settings[o.key]}
+            disabled={o.requires ? !settings[o.requires] : false}
             onChange={() => updateSettings({ [o.key]: !settings[o.key] }).catch(console.error)}
           />
         ))}
@@ -72,14 +79,26 @@ export default function SettingsPage() {
   );
 }
 
-function Toggle(props: { title: string; hint: string; checked: boolean; onChange: () => void }) {
+function Toggle(props: {
+  title: string;
+  hint: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: () => void;
+}) {
   return (
-    <label className="toggle">
+    <label className={props.disabled ? "toggle sub disabled" : "toggle"}>
       <span className="text">
         <span className="title">{props.title}</span>
         <span className="hint">{props.hint}</span>
       </span>
-      <input type="checkbox" role="switch" checked={props.checked} onChange={props.onChange} />
+      <input
+        type="checkbox"
+        role="switch"
+        checked={props.checked && !props.disabled}
+        disabled={props.disabled}
+        onChange={props.onChange}
+      />
     </label>
   );
 }

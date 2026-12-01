@@ -8,6 +8,7 @@ export interface Settings {
   hide_in_fullscreen: boolean;
   show_clock: boolean;
   show_lyrics: boolean;
+  lyrics_in_notch: boolean;
   art_colors: boolean;
 }
 
@@ -15,6 +16,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hide_in_fullscreen: true,
   show_clock: true,
   show_lyrics: true,
+  lyrics_in_notch: false,
   art_colors: true,
 };
 

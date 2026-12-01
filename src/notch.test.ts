@@ -3,6 +3,7 @@ import {
   CLOSED_MEDIA,
   COMPACT_IDLE,
   COMPACT_MEDIA,
+  LYRICS_REST,
   CX,
   MINI,
   OPEN,
@@ -11,6 +12,7 @@ import {
   nextStage,
   notchPath,
   restShowsContent,
+  restSize,
   sizeAt,
   stageSize,
 } from "./notch";
@@ -191,5 +193,24 @@ describe("hotRect do entalhe", () => {
     expect(r.w).toBeGreaterThan(MINI.w);
     expect(r.h).toBeGreaterThan(MINI.h);
     expect(r.y).toBe(0);
+  });
+});
+
+describe("descanso com a letra no notch", () => {
+  it("alarga o descanso só tocando e com uma linha da letra para mostrar", () => {
+    expect(restSize("playing", true)).toEqual(LYRICS_REST);
+    expect(restSize("playing", false)).toEqual(CLOSED_MEDIA);
+    expect(restSize("paused", true)).toEqual(MINI);
+    expect(restSize("idle", true)).toEqual(MINI);
+  });
+
+  it("tem a mesma largura do compacto, para o hover só trocar o conteúdo", () => {
+    expect(LYRICS_REST.w).toBe(COMPACT_MEDIA.w);
+  });
+
+  it("stageSize usa o descanso com letra e a área de hover acompanha", () => {
+    expect(stageSize("rest", "playing", true)).toEqual(LYRICS_REST);
+    expect(stageSize("compact", "playing", true)).toEqual(COMPACT_MEDIA);
+    expect(hotRect(false, stageSize("rest", "playing", true)).w).toBeGreaterThan(LYRICS_REST.w);
   });
 });

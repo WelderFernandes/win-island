@@ -19,6 +19,8 @@ pub struct Settings {
     pub show_clock: bool,
     /// Busca e mostra letras sincronizadas (envia título e artista ao LRCLIB).
     pub show_lyrics: bool,
+    /// Mostra a linha atual da letra direto no notch, sem abrir o player.
+    pub lyrics_in_notch: bool,
     /// Tinge o player com a cor predominante da capa.
     pub art_colors: bool,
 }
@@ -29,6 +31,7 @@ impl Default for Settings {
             hide_in_fullscreen: true,
             show_clock: true,
             show_lyrics: true,
+            lyrics_in_notch: false,
             art_colors: true,
         }
     }
@@ -117,9 +120,11 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn everything_is_on_by_default() {
+    fn defaults_are_on_except_lyrics_in_the_notch() {
         let s = Settings::default();
         assert!(s.hide_in_fullscreen && s.show_clock && s.show_lyrics && s.art_colors);
+        // a letra no notch muda o tamanho do descanso: só aparece se o usuário pedir
+        assert!(!s.lyrics_in_notch);
     }
 
     #[test]

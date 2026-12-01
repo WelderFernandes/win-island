@@ -14,7 +14,9 @@ describe("viewFromSearch", () => {
 });
 
 describe("DEFAULT_SETTINGS", () => {
-  it("espelha os padrões do Rust: tudo ligado", () => {
-    expect(Object.values(DEFAULT_SETTINGS).every(Boolean)).toBe(true);
+  it("espelha os padrões do Rust: tudo ligado, menos a letra no notch", () => {
+    const { lyrics_in_notch, ...rest } = DEFAULT_SETTINGS;
+    expect(lyrics_in_notch).toBe(false);
+    expect(Object.values(rest).every(Boolean)).toBe(true);
   });
 });

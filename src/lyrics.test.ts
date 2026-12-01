@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineAt, lyricsUrl, parseLrc } from "./lyrics";
+import { estimatePosition, lineAt, lyricsUrl, parseLrc } from "./lyrics";
 
 const LRC = `[ti:Exemplo]
 [00:01.50] Primeira linha
@@ -57,5 +57,19 @@ describe("lyricsUrl", () => {
 
   it("omite a duração quando o player não informa", () => {
     expect(new URL(lyricsUrl("A", "B", 0)).searchParams.has("duration")).toBe(false);
+  });
+});
+
+describe("estimatePosition", () => {
+  it("avança com o tempo enquanto toca", () => {
+    expect(estimatePosition(10_000, 1_000, 3_500, true)).toBe(12_500);
+  });
+
+  it("fica parada quando pausada", () => {
+    expect(estimatePosition(10_000, 1_000, 3_500, false)).toBe(10_000);
+  });
+
+  it("não volta no tempo se o relógio estiver atrás da última leitura", () => {
+    expect(estimatePosition(10_000, 5_000, 4_000, true)).toBe(10_000);
   });
 });

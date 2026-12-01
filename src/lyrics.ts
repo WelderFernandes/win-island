@@ -87,18 +87,35 @@ export function useLyrics(
   return lines;
 }
 
+/** Posição estimada agora: a última informada mais o tempo desde então, se estiver tocando. */
+export function estimatePosition(baseMs: number, baseAt: number, now: number, playing: boolean): number {
+  return playing ? baseMs + Math.max(0, now - baseAt) : baseMs;
+}
+
 /**
- * Posição estimada da faixa entre as consultas (que chegam a cada 1 s), para a letra
- * acompanhar a música. Só atualiza enquanto `active` (player aberto) e tocando.
+ * Índice da linha da letra que está tocando. A posição chega a cada 1 s; entre uma consulta
+ * e outra ela é estimada num timer de 250 ms que só roda enquanto `active` e tocando, e o
+ * componente só redesenha quando a linha muda (não a cada tick).
  */
-export function useLivePosition(positionMs: number, playing: boolean, active: boolean): number {
+export function useLyricIndex(
+  lines: LyricLine[] | null,
+  positionMs: number,
+  playing: boolean,
+  active: boolean,
+): number {
   const base = useRef({ positionMs, at: Date.now() });
-  const [, setTick] = useState(0);
   if (base.current.positionMs !== positionMs) base.current = { positionMs, at: Date.now() };
+  const compute = () =>
+    lines ? lineAt(lines, estimatePosition(base.current.positionMs, base.current.at, Date.now(), playing)) : -1;
+  const [index, setIndex] = useState(compute);
+
   useEffect(() => {
-    if (!active || !playing) return;
-    const id = window.setInterval(() => setTick((t) => t + 1), 250);
+    setIndex(compute());
+    if (!active || !playing || !lines) return;
+    const id = window.setInterval(() => setIndex(compute()), 250); // setState igual não redesenha
     return () => window.clearInterval(id);
-  }, [active, playing]);
-  return playing ? base.current.positionMs + (Date.now() - base.current.at) : base.current.positionMs;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines, positionMs, playing, active]);
+
+  return index;
 }
