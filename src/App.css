@@ -92,7 +92,8 @@ body,
   width: 3px;
   height: 3px;
   border-radius: 2px;
-  background: #22c55e;
+  background: var(--accent, #22c55e);
+  transition: background-color 0.6s ease;
 }
 
 /* ---- capa compartilhada (pílula → player) ---- */
@@ -221,13 +222,27 @@ body,
 .progress div {
   width: 0;
   height: 4px;
-  background: #fff;
+  background: var(--accent, #fff);
   border-radius: 2px;
+  transition: background-color 0.6s ease;
 }
 
 /* entre uma consulta e outra (1 s), a barra avança suave */
 .progress div.playing {
-  transition: width 1s linear;
+  transition:
+    width 1s linear,
+    background-color 0.6s ease;
+}
+
+/* brilho suave da cor da capa no pé do player; o topo continua preto */
+.glow {
+  height: 172px;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 70% 60% at 50% 115%,
+    color-mix(in srgb, var(--accent) 30%, transparent),
+    transparent 75%
+  );
 }
 
 /* controles: [vazio] [botões centralizados] [volume à direita] */
@@ -256,7 +271,7 @@ body,
 .volume input[type="range"] {
   width: 84px;
   height: 4px;
-  accent-color: #fff;
+  accent-color: var(--accent, #fff);
   cursor: pointer;
 }
 
