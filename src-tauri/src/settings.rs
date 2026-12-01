@@ -1,0 +1,167 @@
+//! Preferências do usuário, salvas em JSON na pasta de configuração do app.
+//!
+//! A janela de configurações altera as preferências por `update_settings`; o Rust salva o
+//! arquivo e avisa todas as janelas pelo evento `settings-changed`.
+
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+pub const FILE_NAME: &str = "settings.json";
+pub const CHANGED_EVENT: &str = "settings-changed";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Esconde o notch quando um app está em tela cheia (jogos, vídeos, apresentações).
+    pub hide_in_fullscreen: bool,
+    /// Mostra a hora no notch compacto e a data no player.
+    pub show_clock: bool,
+    /// Busca e mostra letras sincronizadas (envia título e artista ao LRCLIB).
+    pub show_lyrics: bool,
+    /// Tinge o player com a cor predominante da capa.
+    pub art_colors: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            hide_in_fullscreen: true,
+            show_clock: true,
+            show_lyrics: true,
+            art_colors: true,
+        }
+    }
+}
+
+/// Aplica um patch parcial (`{"show_clock": false}`) sobre as preferências atuais.
+/// Chaves desconhecidas são ignoradas; valores de tipo errado fazem o patch falhar inteiro.
+pub fn merge(current: &Settings, patch: &serde_json::Value) -> Result<Settings, String> {
+    let serde_json::Value::Object(changes) = patch else {
+        return Err("o patch de configurações precisa ser um objeto".into());
+    };
+    let mut merged = serde_json::to_value(current).map_err(|e| e.to_string())?;
+    if let serde_json::Value::Object(fields) = &mut merged {
+        for (key, value) in changes {
+            if fields.contains_key(key) {
+                fields.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    serde_json::from_value(merged).map_err(|e| e.to_string())
+}
+
+/// Lê as preferências; arquivo ausente ou inválido volta ao padrão.
+pub fn load(path: &Path) -> Settings {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+pub fn save(path: &Path, settings: &Settings) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let text = serde_json::to_string_pretty(settings).map_err(std::io::Error::other)?;
+    std::fs::write(path, text)
+}
+
+/// Estado gerenciado pelo Tauri: preferências atuais e onde salvá-las.
+pub struct SettingsState {
+    pub current: Mutex<Settings>,
+    pub path: PathBuf,
+}
+
+impl SettingsState {
+    pub fn load_from(path: PathBuf) -> Self {
+        Self {
+            current: Mutex::new(load(&path)),
+            path,
+        }
+    }
+
+    pub fn get(&self) -> Settings {
+        self.current.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+}
+
+pub const WINDOW_LABEL: &str = "settings";
+
+/// Abre a janela de configurações, ou traz para a frente se já estiver aberta.
+pub fn open_window(app: &tauri::AppHandle) -> tauri::Result<()> {
+    use tauri::Manager;
+    if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
+        window.unminimize()?;
+        window.show()?;
+        return window.set_focus();
+    }
+    tauri::WebviewWindowBuilder::new(
+        app,
+        WINDOW_LABEL,
+        tauri::WebviewUrl::App("index.html?view=settings".into()),
+    )
+    .title("win-island — Configurações")
+    .inner_size(440.0, 520.0)
+    .resizable(false)
+    .maximizable(false)
+    .center()
+    .focused(true)
+    .build()?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn everything_is_on_by_default() {
+        let s = Settings::default();
+        assert!(s.hide_in_fullscreen && s.show_clock && s.show_lyrics && s.art_colors);
+    }
+
+    #[test]
+    fn merge_changes_only_the_given_fields() {
+        let s = merge(&Settings::default(), &json!({ "show_clock": false })).unwrap();
+        assert!(!s.show_clock);
+        assert!(s.hide_in_fullscreen && s.show_lyrics && s.art_colors);
+    }
+
+    #[test]
+    fn merge_ignores_unknown_keys() {
+        let s = merge(&Settings::default(), &json!({ "nao_existe": 1 })).unwrap();
+        assert_eq!(s, Settings::default());
+    }
+
+    #[test]
+    fn merge_rejects_wrong_types_and_non_objects() {
+        assert!(merge(&Settings::default(), &json!({ "show_clock": "sim" })).is_err());
+        assert!(merge(&Settings::default(), &json!(true)).is_err());
+    }
+
+    #[test]
+    fn missing_fields_in_the_file_use_defaults() {
+        let s: Settings = serde_json::from_str(r#"{ "show_lyrics": false }"#).unwrap();
+        assert!(!s.show_lyrics);
+        assert!(s.show_clock);
+    }
+
+    #[test]
+    fn save_and_load_round_trip_and_bad_files_fall_back() {
+        let dir = std::env::temp_dir().join(format!("win-island-settings-{}", std::process::id()));
+        let path = dir.join(FILE_NAME);
+        let custom = Settings {
+            art_colors: false,
+            ..Settings::default()
+        };
+        save(&path, &custom).unwrap();
+        assert_eq!(load(&path), custom);
+
+        std::fs::write(&path, "{ isto não é json").unwrap();
+        assert_eq!(load(&path), Settings::default());
+        assert_eq!(load(&dir.join("ausente.json")), Settings::default());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
