@@ -432,13 +432,17 @@ body,
   border-radius: 9px;
   background: rgba(0, 0, 0, 0.4);
   color: rgba(255, 255, 255, 0.85);
-  opacity: 0.45;
+  opacity: 0;
   cursor: pointer;
   pointer-events: auto;
   transition:
     opacity 0.25s ease,
     background-color 0.2s ease,
     transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.page-frame:hover .card-arrow {
+  opacity: 0.45;
 }
 
 .card-arrow.left {
