@@ -5,6 +5,16 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e este projeto segue [Semantic Versioning (SemVer)](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
+
+## [v0.4.0] - 2026-12-02
+### Changed
+- **Configurações:** redesenhadas em barra lateral, no estilo do macOS, com painéis animados.
+- **Setas do card:** aparecem ao passar o mouse sobre o card para trocar de página, e somem ao sair.
+- **Barra de progresso:** do player um pouco mais baixa.
+
+### Fixed
+- **Clique:** a engrenagem e o botão de fechar voltam a responder com o carrossel de páginas ativo.
+- **Páginas novas aparecem para quem já salvou as configurações:** páginas adicionadas numa versão nova entram no fim da lista uma vez; as que você escondeu continuam escondidas.
 ### Added
 - **Páginas no notch:** o player expandido ganhou uma barra de abas (Música, Tarefas, Pomodoro e Água). Nas configurações dá para esconder páginas e mudar a ordem; a de música está sempre presente.
 - **Tarefas:** lista do dia salva no computador. Um horário no fim do texto ("Reunião 15:00") vira lembrete, e as tarefas com horário aparecem primeiro.
@@ -17,9 +27,6 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Prateleira de arquivos:** arraste arquivos do Explorer até o notch e ele abre na prateleira; dali dá para abrir cada arquivo, mostrá-lo na pasta ou tirá-lo da lista. Os caminhos vêm só do evento nativo de soltar arquivos e ficam salvos em `shelf.json`.
 - **Histórico da área de transferência (opcional, desligado por padrão):** a página "Copiados" guarda os últimos 20 textos copiados, só na memória (some ao fechar o app ou ao desligar a opção); clicar copia de novo. Conteúdo que o app de origem marca como privado, como fazem os gerenciadores de senha, fica de fora.
 - **Avisos no notch:** lembretes de tarefas, fim do foco ou da pausa e o lembrete de água aparecem no próprio notch por 8 segundos, mesmo com ele recolhido; clicar no aviso abre a página de onde ele veio.
-
-### Fixed
-- **Páginas novas aparecem para quem já salvou as configurações:** páginas adicionadas numa versão nova entram no fim da lista uma vez; as que você escondeu continuam escondidas.
 
 ## [v0.3.0] - 2026-12-01
 ### Added
