@@ -1,6 +1,7 @@
 mod clipboard;
 mod fullscreen;
 mod media_art;
+mod ocr;
 mod settings;
 mod shelf;
 mod source_app;
@@ -734,11 +735,25 @@ fn watch_clipboard(app: tauri::AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_shortcuts(["ctrl+alt+t"])
+                .expect("atalho inválido")
+                .with_handler(|app, _, event| {
+                    let pressed =
+                        event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed;
+                    if pressed && let Err(err) = ocr::start_selection(app) {
+                        eprintln!("copiar texto: {err}");
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
         .manage(HotState::default())
+        .manage(ocr::OcrState::default())
         .manage(clipboard::ClipboardState::default())
         .invoke_handler(tauri::generate_handler![
             get_media_info,
@@ -766,7 +781,9 @@ pub fn run() {
             open_shelf_item,
             reveal_shelf_item,
             remove_shelf_item,
-            clear_shelf
+            clear_shelf,
+            finish_ocr_selection,
+            cancel_ocr_selection
         ])
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
@@ -845,4 +862,22 @@ mod tests {
         assert_eq!(centered_x(0, 2880, 1.5, 640.0), 960);
         assert_eq!(centered_x(-1920, 1920, 1.0, 640.0), -1280);
     }
+}
+
+/// Recorta a área escolhida na janela de seleção e copia o texto.
+#[cfg(windows)]
+#[tauri::command]
+fn finish_ocr_selection(app: tauri::AppHandle, region: ocr::Region) -> Result<String, String> {
+    ocr::finish_selection(&app, region)
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+fn finish_ocr_selection(_app: tauri::AppHandle, _region: ocr::Region) -> Result<String, String> {
+    Err("disponível só no Windows".into())
+}
+
+#[tauri::command]
+fn cancel_ocr_selection(app: tauri::AppHandle) {
+    ocr::close_selection(&app);
 }
