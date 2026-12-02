@@ -67,6 +67,8 @@ pub struct Settings {
     /// Endereço iCal secreto do Google Calendar (acesso de leitura ao calendário): só fica
     /// nas configurações locais e nunca aparece em mensagens. Vazio = calendário desligado.
     pub calendar_ics_url: String,
+    /// Verifica novas versões ao abrir e a cada 6 horas. Só avisa: instalar é escolha do usuário.
+    pub auto_update: bool,
 }
 
 impl Default for Settings {
@@ -93,6 +95,7 @@ impl Default for Settings {
             countdown_label: "Ano Novo".into(),
             countdown_date: String::new(),
             calendar_ics_url: String::new(),
+            auto_update: true,
         }
     }
 }
@@ -210,6 +213,8 @@ mod tests {
         assert!(!s.lyrics_in_notch);
         // a área de transferência pode ter dados sensíveis: só com consentimento
         assert!(!s.clipboard_history);
+        // checar atualizações é ligado por padrão, e só avisa
+        assert!(s.auto_update);
     }
 
     #[test]

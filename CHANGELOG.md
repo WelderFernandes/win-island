@@ -6,6 +6,11 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [v0.5.0] - 2026-12-02
+### Added
+- **Atualizações:** o app checa novas versões ao abrir e a cada 6 horas (desligável em Configurações). Quando há uma versão nova, Configurações mostra as notas e o botão "Atualizar e reiniciar"; a instalação é sempre sua escolha.
+
+
 ## [v0.4.0] - 2026-12-02
 ### Changed
 - **Configurações:** redesenhadas em barra lateral, no estilo do macOS, com painéis animados.

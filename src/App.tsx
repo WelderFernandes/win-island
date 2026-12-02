@@ -38,6 +38,7 @@ import { formatClock, formatDate, useClock } from "./clock";
 import { useAccent } from "./accent";
 import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
+import { useAutoUpdate } from "./useAutoUpdate";
 import { normalizePages, type PageId } from "./pages";
 import { useAgenda, useClipboardHistory, usePomodoro, useShelf, useTodos, useWater } from "./productivity";
 import TodoPage from "./pages/TodoPage";
@@ -164,6 +165,7 @@ export default function App() {
       : DEMO_MEDIA,
   );
   const settings = useSettings();
+  useAutoUpdate(settings.auto_update);
   const now = useClock(settings.show_clock);
   const accent = useAccent(mediaInfo.thumbnail_base64, settings.art_colors);
   const lyrics = useLyrics(

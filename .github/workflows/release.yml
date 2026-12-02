@@ -37,6 +37,8 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Chave do atualizador: assina os instaladores e o latest.json. Sem ela o build falha.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'win-island ${{ github.ref_name }}'
@@ -46,6 +48,9 @@ jobs:
           # e só é publicada no último passo. Se algo falhar antes, nada fica publicado.
           releaseDraft: true
           prerelease: false
+          # latest.json para o atualizador automático; prefere o instalador NSIS (.exe).
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
 
       - name: Generate and upload SHA256 checksums
         shell: pwsh
