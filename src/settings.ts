@@ -83,8 +83,9 @@ export const SETTINGS_CHANGED = "settings-changed";
 export const IN_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 /** Qual tela este documento mostra: o notch (padrão) ou a janela de configurações. */
-export function viewFromSearch(search: string): "notch" | "settings" {
-  return new URLSearchParams(search).get("view") === "settings" ? "settings" : "notch";
+export function viewFromSearch(search: string): "notch" | "settings" | "ocr" {
+  const view = new URLSearchParams(search).get("view");
+  return view === "settings" || view === "ocr" ? view : "notch";
 }
 
 /** Preferências atuais, atualizadas quando qualquer janela as altera. */
