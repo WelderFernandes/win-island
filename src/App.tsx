@@ -628,7 +628,11 @@ export default function App() {
       className="stage"
       onClick={onStageClick}
       onWheel={onWheel}
-      style={accent ? ({ "--accent": accent } as React.CSSProperties) : undefined}
+      style={
+        accent
+          ? ({ "--accent": accent, "--accent-end": `color-mix(in srgb, ${accent} 60%, #000)` } as React.CSSProperties)
+          : undefined
+      }
     >
       <svg className="shape" width="100%" height="100%" aria-hidden="true">
         <path ref={pathRef} />
