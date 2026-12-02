@@ -118,6 +118,9 @@ export function notchPath(w: number, h: number): Geo {
   return { d, x0, x1, w, h };
 }
 
+/** Quanto o notch cresce quando o mouse passa pelo rodapé (para caber as setas e as páginas). */
+export const FOOTER_GROW = 16;
+
 /** Retângulo (em px lógicos da janela) onde o cursor conta como "sobre o notch". */
 export function hotRect(open: boolean, closed: { w: number; h: number }) {
   const s = open ? OPEN : closed;
@@ -126,6 +129,7 @@ export function hotRect(open: boolean, closed: { w: number; h: number }) {
     x: CX - s.w / 2 - pad,
     y: 0,
     w: s.w + pad * 2,
-    h: s.h + (open ? 10 : 6),
+    // com o notch aberto, a área inclui o crescimento do rodapé (senão o mouse sai dele ao descer)
+    h: s.h + (open ? 10 + FOOTER_GROW : 6),
   };
 }

@@ -11,6 +11,8 @@ import {
   GlassWater,
   ClipboardList,
   Inbox,
+  ChevronLeft,
+  ChevronRight,
   LayoutGrid,
   Battery,
   BatteryCharging,
@@ -81,6 +83,7 @@ import {
   mediaMode,
   nextStage,
   notchPath,
+  FOOTER_GROW,
   restShowsContent,
   sizeAt,
   stageSize,
@@ -183,6 +186,11 @@ export default function App() {
   const m = useMotionValue(restShowsContent(mode) ? 1 : 0);
   const k = useMotionValue(0);
   const o = useMotionValue(0);
+  // rodapé: 0 → 1 conforme o mouse está sobre ele (o notch cresce com mola)
+  const fv = useMotionValue(0);
+  const animFv = useRef<AnimationPlaybackControls | null>(null);
+  const footerInnerRef = useRef<HTMLDivElement>(null);
+  const [footerHover, setFooterHover] = useState(false);
   const modeRef = useRef<MediaMode>(mode);
   modeRef.current = mode;
   // letra no notch: tocando e com letra encontrada, o descanso se alarga (lw: 0 → 1)
@@ -244,7 +252,11 @@ export default function App() {
     const closed = { w: lerp(rest.w, compact.w, kv), h: lerp(rest.h, compact.h, kv) };
     // capa e equalizador: visíveis no descanso só tocando; no entalhe aparecem ao crescer no hover
     const show = clamp(Math.max(mv, kv, lwv));
-    const { w, h } = sizeAt(q, closed);
+    // o rodapé faz o notch crescer um pouco (só quando aberto)
+    const grow = clamp(fv.get()) * clamp(q) * FOOTER_GROW;
+    const { w, h: baseH } = sizeAt(q, closed);
+    const h = baseH + grow;
+    if (footerInnerRef.current) footerInnerRef.current.style.transform = `translateY(${grow.toFixed(2)}px)`;
     const g = notchPath(w, h);
     pathRef.current?.setAttribute("d", g.d);
     if (clipRef.current) clipRef.current.style.clipPath = `path('${g.d}')`;
@@ -289,13 +301,25 @@ export default function App() {
       st.opacity = ho.toFixed(3);
       st.visibility = ho > 0.001 ? "visible" : "hidden";
     }
-  }, [o, k, m, lw, lyw]);
+  }, [o, k, m, lw, lyw, fv]);
 
   useEffect(() => o.on("change", draw), [o, draw]);
   useEffect(() => k.on("change", draw), [k, draw]);
   useEffect(() => m.on("change", draw), [m, draw]);
   useEffect(() => lw.on("change", draw), [lw, draw]);
   useEffect(() => lyw.on("change", draw), [lyw, draw]);
+  useEffect(() => fv.on("change", draw), [fv, draw]);
+  // mouse sobre o rodapé: o notch cresce; saindo, volta
+  useEffect(() => {
+    animFv.current?.stop();
+    const target = footerHover ? 1 : 0;
+    if (REDUCED) {
+      fv.jump(target);
+      draw();
+      return;
+    }
+    animFv.current = animate(fv, target, { type: "spring", ...OPEN_SPRING, mass: 1, restDelta: 0.001, restSpeed: 0.01 });
+  }, [footerHover, fv, draw]);
   useEffect(draw, [draw, mode]);
   // trocar de página monta elementos novos (sem o estilo do draw): redesenha
   useEffect(draw, [draw, page]);
@@ -387,6 +411,10 @@ export default function App() {
     setPage("shelf");
     go("click");
   }, [shelf.dragging, pages, go]);
+
+  const pageIndex = pages.indexOf(page);
+  const prevPage = pageIndex > 0 ? pages[pageIndex - 1] : null;
+  const nextPage = pageIndex >= 0 && pageIndex < pages.length - 1 ? pages[pageIndex + 1] : null;
 
   /** Troca de página com o sentido do deslize (conforme a ordem das abas). */
   const goPage = (id: PageId) => {
@@ -809,31 +837,59 @@ export default function App() {
         </AnimatePresence>
         </div>
 
-        {/* rodapé: indicador de página; os botões aparecem quando o mouse passa por ele */}
+        {/* rodapé: setas e páginas aparecem com o mouse sobre ele; o notch cresce para caber */}
         {pages.length > 1 && (
-          <div className="lay footer" ref={(el) => void (layRefs.current[6] = el)} onClick={(e) => e.stopPropagation()}>
-            <div className="footer-dots" aria-hidden="true">
-              {pages.map((id) => (
-                <span key={id} className={id === page ? "dot active" : "dot"} />
-              ))}
-            </div>
-            <div className="footer-tabs" role="tablist" aria-label="Páginas">
-              {pages.map((id) => {
-                const Icon = PAGE_ICONS[id];
-                return (
-                  <button
-                    key={id}
-                    role="tab"
-                    aria-selected={page === id}
-                    className={page === id ? "footer-btn active" : "footer-btn"}
-                    onClick={() => goPage(id)}
-                    aria-label={PAGE_TITLES[id]}
-                    title={PAGE_TITLES[id]}
-                  >
-                    <Icon size={14} />
-                  </button>
-                );
-              })}
+          <div
+            className="lay footer"
+            ref={(el) => void (layRefs.current[6] = el)}
+            onClick={(e) => e.stopPropagation()}
+            onPointerEnter={() => setFooterHover(true)}
+            onPointerLeave={() => setFooterHover(false)}
+          >
+            <div className="footer-inner" ref={footerInnerRef}>
+              <div className="footer-items">
+                <button
+                  className="footer-arrow"
+                  onClick={() => prevPage && goPage(prevPage)}
+                  disabled={!prevPage}
+                  aria-label="Página anterior"
+                  title="Página anterior"
+                >
+                  <ChevronLeft size={13} />
+                </button>
+                <div className="footer-tabs" role="tablist" aria-label="Páginas">
+                  {pages.map((id) => {
+                    const Icon = PAGE_ICONS[id];
+                    return (
+                      <button
+                        key={id}
+                        role="tab"
+                        aria-selected={page === id}
+                        className={page === id ? "footer-btn active" : "footer-btn"}
+                        onClick={() => goPage(id)}
+                        aria-label={PAGE_TITLES[id]}
+                        title={PAGE_TITLES[id]}
+                      >
+                        <Icon size={14} />
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  className="footer-arrow"
+                  onClick={() => nextPage && goPage(nextPage)}
+                  disabled={!nextPage}
+                  aria-label="Próxima página"
+                  title="Próxima página"
+                >
+                  <ChevronRight size={13} />
+                </button>
+              </div>
+              <div className="footer-dots" aria-hidden="true">
+                {pages.map((id) => (
+                  <span key={id} className={id === page ? "dot active" : "dot"} />
+                ))}
+              </div>
             </div>
           </div>
         )}
