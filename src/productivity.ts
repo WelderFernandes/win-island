@@ -200,3 +200,61 @@ export function useClipboardHistory(enabled: boolean): ClipboardApi {
     }, []),
   };
 }
+
+export interface ShelfItem {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  exists: boolean;
+}
+
+export interface ShelfApi {
+  items: ShelfItem[];
+  /** Arquivos sendo arrastados sobre o notch agora. */
+  dragging: boolean;
+  open: (index: number) => void;
+  reveal: (index: number) => void;
+  remove: (index: number) => void;
+  clear: () => void;
+}
+
+/** Prateleira mantida pelo Rust; os caminhos chegam pelo evento nativo de soltar arquivos. */
+export function useShelf(): ShelfApi {
+  const [items, setItems] = useState<ShelfItem[]>([]);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    if (!IN_TAURI) {
+      setItems([
+        { name: "Relatório.pdf", path: "C:\\Exemplo\\Relatório.pdf", is_dir: false, exists: true },
+        { name: "Fotos", path: "C:\\Exemplo\\Fotos", is_dir: true, exists: true },
+      ]);
+      return;
+    }
+    invoke<ShelfItem[]>("get_shelf").then(setItems).catch(console.error);
+    const offItems = listen<ShelfItem[]>("shelf-changed", (e) => setItems(e.payload));
+    const offDrag = listen<boolean>("shelf-drag", (e) => setDragging(e.payload));
+    return () => {
+      offItems.then((f) => f());
+      offDrag.then((f) => f());
+    };
+  }, []);
+
+  const run = (cmd: string) => (index: number) => {
+    if (IN_TAURI) invoke(cmd, { index }).catch(console.error);
+  };
+  return {
+    items,
+    dragging,
+    open: useCallback(run("open_shelf_item"), []),
+    reveal: useCallback(run("reveal_shelf_item"), []),
+    remove: useCallback((index: number) => {
+      if (IN_TAURI) invoke<ShelfItem[]>("remove_shelf_item", { index }).then(setItems).catch(console.error);
+      else setItems((list) => list.filter((_, i) => i !== index));
+    }, []),
+    clear: useCallback(() => {
+      if (IN_TAURI) invoke<ShelfItem[]>("clear_shelf").then(setItems).catch(console.error);
+      else setItems([]);
+    }, []),
+  };
+}

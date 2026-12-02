@@ -24,7 +24,7 @@ describe("DEFAULT_SETTINGS", () => {
   });
 
   it("espelha os padrões de produtividade do Rust", () => {
-    expect(DEFAULT_SETTINGS.pages).toEqual(["music", "todo", "timer", "water", "clipboard"]);
+    expect(DEFAULT_SETTINGS.pages).toEqual(["music", "todo", "timer", "water", "shelf", "clipboard"]);
     expect(DEFAULT_SETTINGS.water_goal_ml).toBe(2000);
     expect(DEFAULT_SETTINGS.pomodoro_focus_min).toBe(25);
   });
