@@ -8,10 +8,12 @@ import {
   Layers,
   LayoutGrid,
   Music,
+  RefreshCw,
   Settings2,
   Timer,
   type LucideIcon,
 } from "lucide-react";
+import UpdatePanel from "./UpdatePanel";
 import { ALL_PAGES, movePage, normalizePages, togglePage, type PageId } from "./pages";
 import { ALL_WIDGETS, TIME_ZONES, geocodeUrl, normalizeWidgets, parseGeocode, type WidgetId } from "./widgets";
 import {
@@ -40,6 +42,11 @@ const NUMBERS: { key: NumberSetting; title: string; hint: string; unit: string }
 ];
 
 const OPTIONS: Option[] = [
+  {
+    key: "auto_update",
+    title: "Verificar atualizações sozinho",
+    hint: "Checa ao abrir e a cada 6 horas. Só avisa: a instalação é sempre sua escolha.",
+  },
   {
     key: "hide_in_fullscreen",
     title: "Esconder em tela cheia",
@@ -73,7 +80,16 @@ const OPTIONS: Option[] = [
   },
 ];
 
-type CategoryId = "general" | "music" | "pages" | "widgets" | "productivity" | "calendar" | "clipboard" | "about";
+type CategoryId =
+  | "general"
+  | "music"
+  | "pages"
+  | "widgets"
+  | "productivity"
+  | "calendar"
+  | "clipboard"
+  | "updates"
+  | "about";
 
 const CATEGORIES: { id: CategoryId; title: string; icon: LucideIcon; tint: string }[] = [
   { id: "general", title: "Geral", icon: Settings2, tint: "#8e8e93" },
@@ -83,6 +99,7 @@ const CATEGORIES: { id: CategoryId; title: string; icon: LucideIcon; tint: strin
   { id: "productivity", title: "Produtividade", icon: Timer, tint: "#ff9f0a" },
   { id: "calendar", title: "Google Calendar", icon: CalendarDays, tint: "#30d158" },
   { id: "clipboard", title: "Área de transferência", icon: ClipboardList, tint: "#64d2ff" },
+  { id: "updates", title: "Atualizações", icon: RefreshCw, tint: "#bf5af2" },
   { id: "about", title: "Sobre", icon: Info, tint: "#636366" },
 ];
 
@@ -194,6 +211,14 @@ export default function SettingsPage() {
     ),
     clipboard: (
       <Group title="Histórico">{byKey(["clipboard_history"]).map(option)}</Group>
+    ),
+    updates: (
+      <>
+        <Group title="Verificação">{byKey(["auto_update"]).map(option)}</Group>
+        <Group title="Versão">
+          <UpdatePanel />
+        </Group>
+      </>
     ),
     about: (
       <Group title="win-island">

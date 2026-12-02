@@ -19,7 +19,7 @@ describe("DEFAULT_SETTINGS", () => {
     expect(lyrics_in_notch).toBe(false);
     expect(clipboard_history).toBe(false);
     const bools = Object.values(rest).filter((v) => typeof v === "boolean");
-    expect(bools.length).toBe(4); // hide_in_fullscreen, show_clock, show_lyrics, art_colors
+    expect(bools.length).toBe(5); // hide_in_fullscreen, show_clock, show_lyrics, art_colors, auto_update
     expect(bools.every(Boolean)).toBe(true);
   });
 

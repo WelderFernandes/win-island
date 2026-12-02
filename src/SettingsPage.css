@@ -378,3 +378,49 @@
   color: rgba(242, 242, 247, 0.45);
   text-align: center;
 }
+
+/* painel de atualização */
+.update-panel p {
+  margin: 0 0 8px;
+}
+
+.update-notes {
+  max-height: 160px;
+  overflow: auto;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  font: inherit;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.update-error {
+  color: #ff453a;
+}
+
+.update-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.update-actions button {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  cursor: pointer;
+}
+
+.update-actions button.primary {
+  background: #0a84ff;
+  color: #fff;
+}
+
+.update-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
