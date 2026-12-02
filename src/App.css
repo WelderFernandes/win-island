@@ -441,7 +441,16 @@ body,
     transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.page-frame:hover .card-arrow {
+.card-hover {
+  position: absolute;
+  top: 38px;
+  left: 0;
+  right: 0;
+  height: 108px;
+  pointer-events: auto;
+}
+
+.page-frame:hover .card-arrow:not(:disabled) {
   opacity: 0.45;
 }
 

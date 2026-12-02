@@ -693,6 +693,8 @@ export default function App() {
 
         {/* moldura fixa do notch (posicionada pelo draw); dentro, o conteúdo desliza entre páginas */}
         <div className="lay page-frame" ref={(el) => void (layRefs.current[5] = el)}>
+        {/* zona de hover do card: as setas aparecem quando o mouse está sobre ela */}
+        <div className="card-hover" aria-hidden="true" />
         <AnimatePresence initial={false} custom={dir}>
           <motion.div
             key={page}
