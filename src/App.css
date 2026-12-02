@@ -408,23 +408,76 @@ body,
   flex: 1;
 }
 
-/* rodapé: indicador de página e botões que aparecem com o mouse sobre ele */
+/* rodapé: zona de hover fixa; quando o mouse entra, o notch cresce e o conteúdo desce */
 .footer {
-  /* a base do notch aberto (172 px), menos a altura do rodapé: abaixo dos botões */
-  top: 150px;
-  height: 22px;
+  top: 146px;
+  height: 26px;
+}
+
+.footer-inner {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
   gap: 2px;
-  padding-bottom: 2px;
+  padding-top: 0;
+}
+
+/* setas e páginas: só aparecem com o mouse sobre o rodapé */
+.footer-items {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.25s ease,
+    transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.footer:hover .footer-items {
+  opacity: 1;
+  transform: none;
+}
+
+.footer-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.footer-arrow {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.footer-arrow:hover:not(:disabled) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.footer-arrow:disabled {
+  opacity: 0.25;
+  cursor: default;
 }
 
 .footer-dots {
   display: flex;
   gap: 5px;
   align-items: center;
+  height: 4px;
 }
 
 .footer-dots .dot {
@@ -440,29 +493,13 @@ body,
   background: var(--accent, #fff);
 }
 
-.footer-tabs {
-  display: flex;
-  gap: 6px;
-  opacity: 0;
-  transform: translateY(6px) scale(0.96);
-  transition:
-    opacity 0.25s ease,
-    transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.footer:hover .footer-tabs,
-.footer-tabs:focus-within {
-  opacity: 1;
-  transform: none;
-}
-
 .footer-btn {
   display: grid;
   place-items: center;
   width: 26px;
-  height: 22px;
+  height: 20px;
   border: none;
-  border-radius: 11px;
+  border-radius: 10px;
   background: none;
   color: rgba(255, 255, 255, 0.55);
   cursor: pointer;
