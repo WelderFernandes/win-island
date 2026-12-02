@@ -1,3 +1,4 @@
+mod clipboard;
 mod fullscreen;
 mod media_art;
 mod settings;
@@ -549,6 +550,107 @@ fn set_autostart(app: tauri::AppHandle, enabled: bool) -> bool {
     tray::set_autostart(&app, enabled)
 }
 
+// ---- histórico da área de transferência ----------------------------------------------------
+
+#[tauri::command]
+fn get_clipboard_history(state: tauri::State<clipboard::ClipboardState>) -> Vec<String> {
+    state.0.lock().map(|h| h.list()).unwrap_or_default()
+}
+
+/// Copia de novo um item do histórico (ele volta ao topo quando a thread perceber a mudança).
+#[cfg(windows)]
+#[tauri::command]
+fn copy_clipboard_item(state: tauri::State<clipboard::ClipboardState>, index: usize) -> bool {
+    let text = state
+        .0
+        .lock()
+        .ok()
+        .and_then(|h| h.get(index).map(str::to_owned));
+    text.is_some_and(|t| clipboard::write_text(&t))
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+fn copy_clipboard_item(_index: usize) -> bool {
+    false
+}
+
+#[tauri::command]
+fn remove_clipboard_item(
+    app: tauri::AppHandle,
+    state: tauri::State<clipboard::ClipboardState>,
+    index: usize,
+) -> Vec<String> {
+    use tauri::Emitter;
+    let list = state
+        .0
+        .lock()
+        .map(|mut h| {
+            h.remove(index);
+            h.list()
+        })
+        .unwrap_or_default();
+    let _ = app.emit(clipboard::CHANGED_EVENT, &list);
+    list
+}
+
+#[tauri::command]
+fn clear_clipboard_history(app: tauri::AppHandle, state: tauri::State<clipboard::ClipboardState>) {
+    use tauri::Emitter;
+    if let Ok(mut h) = state.0.lock() {
+        h.clear();
+    }
+    let _ = app.emit(clipboard::CHANGED_EVENT, Vec::<String>::new());
+}
+
+/// Confere a área de transferência a cada 500 ms (só com a opção ligada). Desligar a opção
+/// apaga o histórico da memória na hora.
+#[cfg(windows)]
+fn watch_clipboard(app: tauri::AppHandle) {
+    use tauri::Emitter;
+    std::thread::spawn(move || {
+        let mut last_seq = clipboard::sequence_number();
+        let mut was_enabled = false;
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let enabled = app
+                .state::<settings::SettingsState>()
+                .get()
+                .clipboard_history;
+            let state = app.state::<clipboard::ClipboardState>();
+            if !enabled {
+                if was_enabled {
+                    if let Ok(mut h) = state.0.lock() {
+                        h.clear();
+                    }
+                    let _ = app.emit(clipboard::CHANGED_EVENT, Vec::<String>::new());
+                }
+                was_enabled = false;
+                continue;
+            }
+            if !was_enabled {
+                // ao ligar, começa do zero: só entra o que for copiado daqui em diante
+                was_enabled = true;
+                last_seq = clipboard::sequence_number();
+                continue;
+            }
+            let seq = clipboard::sequence_number();
+            if seq == last_seq {
+                continue;
+            }
+            last_seq = seq;
+            let Some(text) = clipboard::read_text() else {
+                continue;
+            };
+            let changed = state.0.lock().map(|mut h| h.push(&text)).unwrap_or(false);
+            if changed {
+                let list = state.0.lock().map(|h| h.list()).unwrap_or_default();
+                let _ = app.emit(clipboard::CHANGED_EVENT, &list);
+            }
+        }
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -558,6 +660,7 @@ pub fn run() {
             None,
         ))
         .manage(HotState::default())
+        .manage(clipboard::ClipboardState::default())
         .invoke_handler(tauri::generate_handler![
             get_media_info,
             get_system_status,
@@ -575,7 +678,11 @@ pub fn run() {
             update_settings,
             get_autostart,
             set_autostart,
-            open_settings
+            open_settings,
+            get_clipboard_history,
+            copy_clipboard_item,
+            remove_clipboard_item,
+            clear_clipboard_history
         ])
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
@@ -588,6 +695,8 @@ pub fn run() {
             }
             #[cfg(windows)]
             watch_cursor(app.handle().clone());
+            #[cfg(windows)]
+            watch_clipboard(app.handle().clone());
             tray::setup(app)?;
             Ok(())
         })
