@@ -1,3 +1,4 @@
+mod calendar;
 mod clipboard;
 mod fullscreen;
 mod media_art;
@@ -783,7 +784,8 @@ pub fn run() {
             remove_shelf_item,
             clear_shelf,
             finish_ocr_selection,
-            cancel_ocr_selection
+            cancel_ocr_selection,
+            fetch_calendar_ics
         ])
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
@@ -880,4 +882,10 @@ fn finish_ocr_selection(_app: tauri::AppHandle, _region: ocr::Region) -> Result<
 #[tauri::command]
 fn cancel_ocr_selection(app: tauri::AppHandle) {
     ocr::close_selection(&app);
+}
+
+/// Baixa o calendário iCal do Google (endereço secreto guardado nas configurações).
+#[tauri::command]
+async fn fetch_calendar_ics(url: String) -> Result<String, String> {
+    calendar::fetch_ics(&url).await
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { IN_TAURI } from "./settings";
+import { parseIcs, todaysEvents, type CalendarEvent } from "./calendar";
 import type { PageId } from "./pages";
 import { useStoredState } from "./storage";
 import {
@@ -257,4 +258,69 @@ export function useShelf(): ShelfApi {
       else setItems([]);
     }, []),
   };
+}
+
+const CALENDAR_EVERY_MS = 15 * 60_000;
+const REMIND_BEFORE_MS = 10 * 60_000;
+
+export interface AgendaApi {
+  events: CalendarEvent[];
+  error: string | null;
+}
+
+/**
+ * Agenda de hoje do Google Calendar (somente leitura). Sem endereço configurado, nada é
+ * buscado. Avisa no notch 10 minutos antes de cada evento, uma vez por evento.
+ */
+export function useAgenda(url: string, notify: Notify): AgendaApi {
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const reminded = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!url || !IN_TAURI) {
+      setEvents([]);
+      setError(null);
+      return;
+    }
+    let timer: number | undefined;
+    let stopped = false;
+    const load = async () => {
+      try {
+        const ics = await invoke<string>("fetch_calendar_ics", { url });
+        if (stopped) return;
+        setEvents(todaysEvents(parseIcs(ics), new Date()));
+        setError(null);
+      } catch (err) {
+        // a mensagem vem do Rust e não contém o endereço secreto
+        if (!stopped) setError(String(err));
+      }
+      if (!stopped) timer = window.setTimeout(load, CALENDAR_EVERY_MS);
+    };
+    load();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [url]);
+
+  useEffect(() => {
+    const check = () => {
+      const now = Date.now();
+      for (const e of events) {
+        if (e.start === null || e.allDay) continue;
+        const key = `${e.start}:${e.title}`;
+        const until = e.start - now;
+        if (until > 0 && until <= REMIND_BEFORE_MS && !reminded.current.has(key)) {
+          reminded.current.add(key);
+          notify(`📅 Em ${Math.ceil(until / 60_000)} min: ${e.title}`, "todo");
+        }
+      }
+    };
+    check();
+    const id = window.setInterval(check, 30_000);
+    return () => window.clearInterval(id);
+  }, [events, notify]);
+
+  return { events, error };
 }

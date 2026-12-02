@@ -64,6 +64,9 @@ pub struct Settings {
     /// Contagem regressiva: nome e data "AAAA-MM-DD" (vazia = próximo Ano Novo).
     pub countdown_label: String,
     pub countdown_date: String,
+    /// Endereço iCal secreto do Google Calendar (acesso de leitura ao calendário): só fica
+    /// nas configurações locais e nunca aparece em mensagens. Vazio = calendário desligado.
+    pub calendar_ics_url: String,
 }
 
 impl Default for Settings {
@@ -89,6 +92,7 @@ impl Default for Settings {
             world_clock_tz: "Europe/London".into(),
             countdown_label: "Ano Novo".into(),
             countdown_date: String::new(),
+            calendar_ics_url: String::new(),
         }
     }
 }

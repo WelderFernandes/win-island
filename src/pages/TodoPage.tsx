@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
-import type { TodosApi } from "../productivity";
+import type { AgendaApi, TodosApi } from "../productivity";
+import { formatClock } from "../clock";
 import { todayTodos } from "../todo";
 
-/** Tarefas de hoje: campo para adicionar (um horário no fim vira lembrete) e a lista. */
-export default function TodoPage({ api }: { api: TodosApi }) {
+/** Tarefas de hoje: a agenda do Google (se configurada), o campo para adicionar e a lista. */
+export default function TodoPage({ api, agenda }: { api: TodosApi; agenda: AgendaApi }) {
   const [input, setInput] = useState("");
   const list = todayTodos(api.todos, new Date());
   const done = list.filter((t) => t.done).length;
@@ -17,6 +18,20 @@ export default function TodoPage({ api }: { api: TodosApi }) {
 
   return (
     <div className="todo" onClick={(e) => e.stopPropagation()}>
+      {(agenda.events.length > 0 || agenda.error) && (
+        <div className="agenda">
+          {agenda.error ? (
+            <span className="agenda-error">Agenda: {agenda.error}</span>
+          ) : (
+            agenda.events.slice(0, 3).map((e, i) => (
+              <span className="agenda-item" key={i}>
+                <span className="agenda-time">{e.allDay || e.start === null ? "dia todo" : formatClock(new Date(e.start))}</span>
+                {e.title}
+              </span>
+            ))
+          )}
+        </div>
+      )}
       <form className="todo-add" onSubmit={submit}>
         <input
           value={input}
