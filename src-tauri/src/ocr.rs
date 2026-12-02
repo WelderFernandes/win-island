@@ -233,7 +233,39 @@ pub fn finish_selection(app: &tauri::AppHandle, region: Region) -> Result<String
     }
     close_selection(app);
     let _ = app.emit(ALERT_EVENT, alert_text(&text));
+    spawn_ai_if_enabled(app, &text);
     Ok(text)
+}
+
+/// Se a IA estiver ligada e houver chave, manda o texto para a API em segundo plano. Quando
+/// responde, troca o que está na área de transferência pelo resultado. Em erro, o texto
+/// original (já copiado) fica e o aviso explica.
+fn spawn_ai_if_enabled(app: &tauri::AppHandle, text: &str) {
+    use tauri::{Emitter, Manager};
+    let settings = app.state::<crate::settings::SettingsState>().get();
+    let Some(action) = crate::ai::Action::parse(&settings.ai_action) else {
+        return;
+    };
+    if text.trim().is_empty() {
+        return;
+    }
+    let Some(key) = crate::secret::read(crate::secret::AI_KEY_TARGET) else {
+        return;
+    };
+    let text = text.to_owned();
+    let lang = settings.ai_target_lang.clone();
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        match crate::ai::run(action, &text, &lang, &key).await {
+            Ok(result) => {
+                crate::clipboard::write_text(&result);
+                let _ = app.emit(ALERT_EVENT, crate::ai::done_alert(action));
+            }
+            Err(err) => {
+                let _ = app.emit(ALERT_EVENT, crate::ai::failed_alert(&err));
+            }
+        }
+    });
 }
 
 /// Fecha a seleção sem copiar nada (Esc ou clique sem arrastar).

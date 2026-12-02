@@ -5,6 +5,8 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e este projeto segue [Semantic Versioning (SemVer)](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
+### Added
+- **IA no texto copiado (opcional, desligada por padrão):** depois do Ctrl+Alt+T, o texto pode ser resumido ou traduzido pela API da Anthropic, e o resultado vai para a área de transferência. A chave de API fica no Gerenciador de Credenciais do Windows. Sem ação ligada, o texto nunca sai do computador.
 
 ## [v0.5.0] - 2026-12-02
 ### Added

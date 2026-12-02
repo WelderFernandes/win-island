@@ -67,6 +67,11 @@ pub struct Settings {
     /// Endereço iCal secreto do Google Calendar (acesso de leitura ao calendário): só fica
     /// nas configurações locais e nunca aparece em mensagens. Vazio = calendário desligado.
     pub calendar_ics_url: String,
+    /// Ação de IA sobre o texto copiado pelo OCR: "off", "summarize" ou "translate".
+    /// Com algo diferente de "off", o texto sai do computador (ver ai.rs). A chave fica fora daqui.
+    pub ai_action: String,
+    /// Idioma da tradução, em texto livre (ex.: "inglês").
+    pub ai_target_lang: String,
     /// Verifica novas versões ao abrir e a cada 6 horas. Só avisa: instalar é escolha do usuário.
     pub auto_update: bool,
 }
@@ -95,6 +100,8 @@ impl Default for Settings {
             countdown_label: "Ano Novo".into(),
             countdown_date: String::new(),
             calendar_ics_url: String::new(),
+            ai_action: "off".into(),
+            ai_target_lang: "inglês".into(),
             auto_update: true,
         }
     }
