@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ALL_PAGES, movePage, normalizePages, togglePage, type PageId } from "./pages";
+import { ALL_WIDGETS, TIME_ZONES, geocodeUrl, normalizeWidgets, parseGeocode, type WidgetId } from "./widgets";
 import {
   IN_TAURI,
   clampSetting,
@@ -96,6 +97,11 @@ export default function SettingsPage() {
         <PagesEditor pages={normalizePages(settings.pages)} />
       </section>
 
+      <h2>Widgets</h2>
+      <section>
+        <WidgetsEditor />
+      </section>
+
       <h2>Produtividade</h2>
       <section>
         {NUMBERS.map((n) => (
@@ -124,6 +130,129 @@ export default function SettingsPage() {
 
       <p className="foot">As preferências são salvas neste computador e aplicadas na hora.</p>
     </main>
+  );
+}
+
+/** Escolha dos dois widgets, cidade do clima, fuso do relógio e contagem regressiva. */
+function WidgetsEditor() {
+  const settings = useSettings();
+  const [left, right] = normalizeWidgets(settings.widgets);
+  const [city, setCity] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
+
+  const pick = (slot: 0 | 1, id: WidgetId) => {
+    const other = slot === 0 ? right : left;
+    // escolher no outro lado o widget que já está aqui troca os dois de lugar
+    const pair = slot === 0 ? [id, id === other ? left : other] : [id === other ? right : other, id];
+    updateSettings({ widgets: pair }).catch(console.error);
+  };
+
+  const searchCity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!city.trim()) return;
+    setStatus("Buscando…");
+    try {
+      const place = parseGeocode(await (await fetch(geocodeUrl(city.trim()))).json());
+      if (!place) return setStatus("Cidade não encontrada.");
+      await updateSettings({
+        weather_place: place.region ? `${place.name}, ${place.region}` : place.name,
+        weather_lat: place.latitude,
+        weather_lon: place.longitude,
+      });
+      setCity("");
+      setStatus(null);
+    } catch {
+      setStatus("Sem conexão para buscar a cidade.");
+    }
+  };
+
+  return (
+    <>
+      {([0, 1] as const).map((slot) => (
+        <label className="toggle" key={slot}>
+          <span className="text">
+            <span className="title">{slot === 0 ? "Widget da esquerda" : "Widget da direita"}</span>
+          </span>
+          <select
+            className="select"
+            value={slot === 0 ? left : right}
+            onChange={(e) => pick(slot, e.target.value as WidgetId)}
+          >
+            {ALL_WIDGETS.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
+
+      <form className="toggle" onSubmit={searchCity}>
+        <span className="text">
+          <span className="title">Cidade do clima</span>
+          <span className="hint">
+            {settings.weather_place
+              ? `Atual: ${settings.weather_place}. `
+              : "Sem cidade, o clima não acessa a internet. "}
+            Dados do Open-Meteo; só as coordenadas da cidade são enviadas.
+          </span>
+          {status && <span className="hint status">{status}</span>}
+        </span>
+        <span className="number">
+          <input
+            className="text-input"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder="Ex.: Recife"
+            aria-label="Buscar cidade"
+          />
+          <button className="small-btn" type="submit">
+            Buscar
+          </button>
+        </span>
+      </form>
+
+      <label className="toggle">
+        <span className="text">
+          <span className="title">Fuso do relógio mundial</span>
+        </span>
+        <select
+          className="select"
+          value={settings.world_clock_tz}
+          onChange={(e) => updateSettings({ world_clock_tz: e.target.value }).catch(console.error)}
+        >
+          {TIME_ZONES.map(([tz, name]) => (
+            <option key={tz} value={tz}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="toggle">
+        <span className="text">
+          <span className="title">Contagem regressiva</span>
+          <span className="hint">Sem data, conta até o próximo Ano Novo.</span>
+        </span>
+        <span className="number">
+          <input
+            className="text-input"
+            defaultValue={settings.countdown_label}
+            key={settings.countdown_label}
+            maxLength={30}
+            aria-label="Nome da contagem"
+            onBlur={(e) => updateSettings({ countdown_label: e.target.value.trim() || "Ano Novo" }).catch(console.error)}
+          />
+          <input
+            className="text-input date"
+            type="date"
+            value={settings.countdown_date}
+            aria-label="Data da contagem"
+            onChange={(e) => updateSettings({ countdown_date: e.target.value }).catch(console.error)}
+          />
+        </span>
+      </label>
+    </>
   );
 }
 

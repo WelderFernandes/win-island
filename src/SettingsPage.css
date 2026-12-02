@@ -61,7 +61,7 @@
 }
 
 /* interruptor estilo iOS, a partir de um checkbox nativo (acessível pelo teclado) */
-.toggle input {
+.toggle input[type="checkbox"] {
   appearance: none;
   flex-shrink: 0;
   width: 42px;
@@ -73,7 +73,7 @@
   transition: background 0.2s ease;
 }
 
-.toggle input::after {
+.toggle input[type="checkbox"]::after {
   content: "";
   position: absolute;
   top: 2px;
@@ -85,11 +85,11 @@
   transition: transform 0.2s ease;
 }
 
-.toggle input:checked {
+.toggle input[type="checkbox"]:checked {
   background: #30d158;
 }
 
-.toggle input:checked::after {
+.toggle input[type="checkbox"]:checked::after {
   transform: translateX(17px);
 }
 
@@ -99,11 +99,11 @@
   cursor: default;
 }
 
-.toggle.disabled input {
+.toggle.disabled input[type="checkbox"] {
   cursor: default;
 }
 
-.toggle input:focus-visible {
+.toggle input[type="checkbox"]:focus-visible {
   outline: 2px solid #0a84ff;
   outline-offset: 2px;
 }
@@ -222,6 +222,59 @@
   width: 22px;
   font-size: 12px;
   color: rgba(242, 242, 247, 0.55);
+}
+
+/* listas, textos e botões dos widgets */
+.select,
+.text-input {
+  padding: 5px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 7px;
+  background: #1c1c1e;
+  color: #f2f2f7;
+  font: inherit;
+  font-size: 13px;
+  user-select: text;
+}
+
+.select {
+  flex-shrink: 0;
+  max-width: 170px;
+}
+
+.number .text-input {
+  width: 96px;
+  text-align: left;
+}
+
+.number .text-input.date {
+  width: 130px;
+  color-scheme: dark;
+}
+
+.select:focus,
+.text-input:focus {
+  outline: 2px solid #0a84ff;
+  outline-offset: 1px;
+}
+
+.small-btn {
+  padding: 5px 10px;
+  border: none;
+  border-radius: 7px;
+  background: #3a3a3c;
+  color: #f2f2f7;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.small-btn:hover {
+  background: #48484a;
+}
+
+.hint.status {
+  color: #ffd60a;
 }
 
 .settings .foot {

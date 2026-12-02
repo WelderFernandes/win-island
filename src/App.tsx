@@ -11,6 +11,7 @@ import {
   GlassWater,
   ClipboardList,
   Inbox,
+  LayoutGrid,
   Battery,
   BatteryCharging,
   X,
@@ -42,6 +43,8 @@ import TimerPage from "./pages/TimerPage";
 import WaterPage from "./pages/WaterPage";
 import ClipboardPage from "./pages/ClipboardPage";
 import ShelfPage from "./pages/ShelfPage";
+import WidgetsPage from "./pages/WidgetsPage";
+import { useWeather } from "./useWeather";
 
 // Ícone de cada página na barra de abas.
 const PAGE_ICONS: Record<PageId, typeof Music> = {
@@ -49,6 +52,7 @@ const PAGE_ICONS: Record<PageId, typeof Music> = {
   todo: ListTodo,
   timer: Timer,
   water: GlassWater,
+  widgets: LayoutGrid,
   shelf: Inbox,
   clipboard: ClipboardList,
 };
@@ -57,6 +61,7 @@ const PAGE_TITLES: Record<PageId, string> = {
   todo: "Tarefas",
   timer: "Pomodoro",
   water: "Água",
+  widgets: "Widgets",
   shelf: "Prateleira",
   clipboard: "Copiados",
 };
@@ -190,6 +195,7 @@ export default function App() {
   );
   const clipHistory = useClipboardHistory(settings.clipboard_history);
   const shelf = useShelf();
+  const weather = useWeather(settings.weather_lat, settings.weather_lon);
   const water = useWater(
     { goalMl: settings.water_goal_ml, cupMl: settings.water_cup_ml, reminderMin: settings.water_reminder_min },
     notify,
@@ -738,6 +744,22 @@ export default function App() {
         {page === "shelf" && (
           <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
             <ShelfPage api={shelf} />
+          </div>
+        )}
+        {page === "widgets" && (
+          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
+            <WidgetsPage
+              settings={settings}
+              weather={weather}
+              battery={{
+                percent: systemStatus.battery_percent,
+                charging: systemStatus.is_charging,
+                hasBattery: systemStatus.has_battery,
+              }}
+              pomodoro={pomodoro}
+              water={water}
+              todos={todos}
+            />
           </div>
         )}
       </div>
