@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { presetColor } from "./accent";
 import { accentFrom, dominantColor, rgbToHsl, toCss } from "./accent";
 
 /** Monta pixels RGBA a partir de cores repetidas. */
@@ -44,5 +45,13 @@ describe("accentFrom", () => {
 describe("toCss", () => {
   it("gera rgb() para usar em variáveis CSS", () => {
     expect(toCss([1, 2, 3])).toBe("rgb(1 2 3)");
+  });
+});
+
+describe("presetColor", () => {
+  it("auto usa a capa (null) e nomes conhecidos viram cor fixa", () => {
+    expect(presetColor("auto")).toBeNull();
+    expect(presetColor("azul")).toBe("#0a84ff");
+    expect(presetColor("desconhecida")).toBeNull();
   });
 });

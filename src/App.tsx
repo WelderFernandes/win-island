@@ -35,7 +35,7 @@ import {
 } from "./player";
 import { listen } from "@tauri-apps/api/event";
 import { formatClock, formatDate, useClock } from "./clock";
-import { useAccent } from "./accent";
+import { presetColor, useAccent } from "./accent";
 import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import { useAutoUpdate } from "./useAutoUpdate";
@@ -167,7 +167,8 @@ export default function App() {
   const settings = useSettings();
   useAutoUpdate(settings.auto_update);
   const now = useClock(settings.show_clock);
-  const accent = useAccent(mediaInfo.thumbnail_base64, settings.art_colors);
+  const artAccent = useAccent(mediaInfo.thumbnail_base64, settings.art_colors);
+  const accent = presetColor(settings.accent) ?? artAccent;
   const lyrics = useLyrics(
     mediaInfo.has_media ? mediaInfo.title : "",
     mediaInfo.artist,
