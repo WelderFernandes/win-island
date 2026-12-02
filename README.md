@@ -80,6 +80,7 @@ Todo Pull Request e todo push em `develop` e `main` passam pelo workflow de CI (
 - Sem conta, sem rastreamento e sem analytics. As preferências ficam em `settings.json`, na pasta de configuração do app no seu computador.
 - Chamadas externas, todas opcionais:
   - **Letras sincronizadas** no [LRCLIB](https://lrclib.net): só o título, o artista e a duração da faixa. Dá para desligar em **Configurações → Letras sincronizadas**.
+  - **Agenda** do Google Calendar: o app lê os eventos de hoje pelo endereço iCal secreto que você cadastrar. Ele fica só neste computador e só é usado para buscar a sua agenda no próprio Google.
   - **Clima** no [Open-Meteo](https://open-meteo.com): só o nome da cidade que você buscar e, depois, as coordenadas dela. Sem cidade escolhida, nada é enviado.
 - O histórico da área de transferência fica desligado por padrão e, ligado, guarda os textos só na memória.
 
