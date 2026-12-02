@@ -23,6 +23,11 @@ describe("DEFAULT_SETTINGS", () => {
     expect(bools.every(Boolean)).toBe(true);
   });
 
+  it("IA no OCR vem desligada", () => {
+    expect(DEFAULT_SETTINGS.ai_action).toBe("off");
+    expect(DEFAULT_SETTINGS.ai_target_lang).toBe("inglês");
+  });
+
   it("espelha os padrões de produtividade do Rust", () => {
     expect(DEFAULT_SETTINGS.pages).toEqual(["music", "todo", "timer", "water", "widgets", "shelf", "clipboard"]);
     expect(DEFAULT_SETTINGS.water_goal_ml).toBe(2000);

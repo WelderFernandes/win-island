@@ -1,8 +1,10 @@
+mod ai;
 mod calendar;
 mod clipboard;
 mod fullscreen;
 mod media_art;
 mod ocr;
+mod secret;
 mod settings;
 mod shelf;
 mod source_app;
@@ -786,6 +788,8 @@ pub fn run() {
             remove_shelf_item,
             clear_shelf,
             finish_ocr_selection,
+            set_ai_api_key,
+            ai_api_key_saved,
             cancel_ocr_selection,
             fetch_calendar_ics
         ])
@@ -879,6 +883,22 @@ fn finish_ocr_selection(app: tauri::AppHandle, region: ocr::Region) -> Result<St
 #[tauri::command]
 fn finish_ocr_selection(_app: tauri::AppHandle, _region: ocr::Region) -> Result<String, String> {
     Err("disponível só no Windows".into())
+}
+
+/// Guarda a chave de API de IA no Gerenciador de Credenciais (vazia = apaga). Nunca volta
+/// para o frontend: a tela só pergunta se existe uma chave salva.
+#[tauri::command]
+fn set_ai_api_key(key: String) -> Result<(), String> {
+    let key = key.trim();
+    if key.is_empty() {
+        return secret::delete(secret::AI_KEY_TARGET);
+    }
+    secret::save(secret::AI_KEY_TARGET, key)
+}
+
+#[tauri::command]
+fn ai_api_key_saved() -> bool {
+    secret::read(secret::AI_KEY_TARGET).is_some()
 }
 
 #[tauri::command]
