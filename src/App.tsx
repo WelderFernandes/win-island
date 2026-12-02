@@ -9,6 +9,7 @@ import {
   ListTodo,
   Timer,
   GlassWater,
+  ClipboardList,
   Battery,
   BatteryCharging,
   X,
@@ -34,14 +35,27 @@ import { useAccent } from "./accent";
 import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import { normalizePages, type PageId } from "./pages";
-import { usePomodoro, useTodos, useWater } from "./productivity";
+import { useClipboardHistory, usePomodoro, useTodos, useWater } from "./productivity";
 import TodoPage from "./pages/TodoPage";
 import TimerPage from "./pages/TimerPage";
 import WaterPage from "./pages/WaterPage";
+import ClipboardPage from "./pages/ClipboardPage";
 
 // Ícone de cada página na barra de abas.
-const PAGE_ICONS: Record<PageId, typeof Music> = { music: Music, todo: ListTodo, timer: Timer, water: GlassWater };
-const PAGE_TITLES: Record<PageId, string> = { music: "Música", todo: "Tarefas", timer: "Pomodoro", water: "Água" };
+const PAGE_ICONS: Record<PageId, typeof Music> = {
+  music: Music,
+  todo: ListTodo,
+  timer: Timer,
+  water: GlassWater,
+  clipboard: ClipboardList,
+};
+const PAGE_TITLES: Record<PageId, string> = {
+  music: "Música",
+  todo: "Tarefas",
+  timer: "Pomodoro",
+  water: "Água",
+  clipboard: "Copiados",
+};
 import {
   CLOSED_MEDIA,
   CLOSE_SPRING,
@@ -170,6 +184,7 @@ export default function App() {
     { focusMin: settings.pomodoro_focus_min, breakMin: settings.pomodoro_break_min },
     notify,
   );
+  const clipHistory = useClipboardHistory(settings.clipboard_history);
   const water = useWater(
     { goalMl: settings.water_goal_ml, cupMl: settings.water_cup_ml, reminderMin: settings.water_reminder_min },
     notify,
@@ -701,6 +716,11 @@ export default function App() {
         {page === "water" && (
           <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
             <WaterPage api={water} />
+          </div>
+        )}
+        {page === "clipboard" && (
+          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
+            <ClipboardPage api={clipHistory} />
           </div>
         )}
       </div>

@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lyrics_in_notch: false,
   art_colors: true,
   clipboard_history: false,
-  pages: ["music", "todo", "timer", "water"],
+  pages: ["music", "todo", "timer", "water", "clipboard"],
   water_goal_ml: 2000,
   water_cup_ml: 250,
   water_reminder_min: 60,

@@ -38,8 +38,8 @@ describe("movePage", () => {
 });
 
 describe("ALL_PAGES", () => {
-  it("tem música, tarefas, pomodoro e água, todas visíveis por padrão", () => {
-    expect(ALL_PAGES.map((p) => p.id)).toEqual(["music", "todo", "timer", "water"]);
-    expect(DEFAULT_PAGES).toEqual(["music", "todo", "timer", "water"]);
+  it("tem música, tarefas, pomodoro, água e copiados, todas visíveis por padrão", () => {
+    expect(ALL_PAGES.map((p) => p.id)).toEqual(["music", "todo", "timer", "water", "clipboard"]);
+    expect(DEFAULT_PAGES).toEqual(["music", "todo", "timer", "water", "clipboard"]);
   });
 });
