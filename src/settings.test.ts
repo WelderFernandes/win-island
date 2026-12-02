@@ -26,6 +26,7 @@ describe("DEFAULT_SETTINGS", () => {
   it("IA no OCR vem desligada", () => {
     expect(DEFAULT_SETTINGS.ai_action).toBe("off");
     expect(DEFAULT_SETTINGS.ai_target_lang).toBe("inglês");
+    expect(DEFAULT_SETTINGS.accent).toBe("auto");
   });
 
   it("espelha os padrões de produtividade do Rust", () => {

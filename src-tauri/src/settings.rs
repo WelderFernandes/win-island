@@ -74,6 +74,8 @@ pub struct Settings {
     pub ai_target_lang: String,
     /// Verifica novas versões ao abrir e a cada 6 horas. Só avisa: instalar é escolha do usuário.
     pub auto_update: bool,
+    /// Cor de destaque: "auto" (capa do álbum) ou o nome de uma cor fixa (espelha ACCENT_PRESETS).
+    pub accent: String,
 }
 
 impl Default for Settings {
@@ -103,6 +105,7 @@ impl Default for Settings {
             ai_action: "off".into(),
             ai_target_lang: "inglês".into(),
             auto_update: true,
+            accent: "auto".into(),
         }
     }
 }

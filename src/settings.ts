@@ -39,6 +39,8 @@ export interface Settings {
   ai_target_lang: string;
   /** Verifica novas versões ao abrir e a cada 6 horas (só avisa). */
   auto_update: boolean;
+  /** Cor de destaque: "auto" (capa do álbum) ou um nome de ACCENT_PRESETS. */
+  accent: string;
 }
 
 /** Chaves das opções liga/desliga. */
@@ -88,6 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ai_action: "off",
   ai_target_lang: "inglês",
   auto_update: true,
+  accent: "auto",
 };
 
 export const SETTINGS_CHANGED = "settings-changed";

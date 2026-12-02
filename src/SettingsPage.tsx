@@ -25,6 +25,7 @@ import {
   type BoolSetting,
   type NumberSetting,
 } from "./settings";
+import { ACCENT_PRESETS } from "./accent";
 import "./SettingsPage.css";
 
 type Option = { key: BoolSetting; title: string; hint: string; requires?: BoolSetting };
@@ -147,6 +148,9 @@ export default function SettingsPage() {
   const body: Record<CategoryId, React.ReactNode> = {
     general: (
       <>
+        <Group title="Aparência">
+          <AccentPicker />
+        </Group>
         <Group title="Inicialização">
           <Toggle
             title="Iniciar com o Windows"
@@ -290,6 +294,33 @@ export default function SettingsPage() {
         <p className="foot">As preferências são salvas neste computador e aplicadas na hora.</p>
       </div>
     </main>
+  );
+}
+
+/** Escolha da cor de destaque: "Automática" usa a capa do álbum; as outras são fixas. */
+function AccentPicker() {
+  const settings = useSettings();
+  return (
+    <div className="accent-picker" role="radiogroup" aria-label="Cor de destaque">
+      {ACCENT_PRESETS.map((p) => {
+        const selected = settings.accent === p.id;
+        return (
+          <button
+            key={p.id}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={p.label}
+            title={p.label}
+            className={`accent-swatch${selected ? " selected" : ""}`}
+            style={p.color ? { background: p.color } : undefined}
+            onClick={() => updateSettings({ accent: p.id }).catch(console.error)}
+          >
+            {p.id === "auto" ? "Auto" : null}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
