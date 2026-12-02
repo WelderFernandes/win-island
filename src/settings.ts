@@ -33,6 +33,8 @@ export interface Settings {
   countdown_date: string;
   /** Endereço iCal secreto do Google Calendar; vazio = desligado. */
   calendar_ics_url: string;
+  /** Verifica novas versões ao abrir e a cada 6 horas (só avisa). */
+  auto_update: boolean;
 }
 
 /** Chaves das opções liga/desliga. */
@@ -79,6 +81,7 @@ export const DEFAULT_SETTINGS: Settings = {
   countdown_label: "Ano Novo",
   countdown_date: "",
   calendar_ics_url: "",
+  auto_update: true,
 };
 
 export const SETTINGS_CHANGED = "settings-changed";

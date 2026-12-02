@@ -5,6 +5,9 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e este projeto segue [Semantic Versioning (SemVer)](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
+### Added
+- **Atualizações:** o app checa novas versões ao abrir e a cada 6 horas (desligável em Configurações). Quando há uma versão nova, Configurações mostra as notas e o botão "Atualizar e reiniciar"; a instalação é sempre sua escolha.
+
 
 ## [v0.4.0] - 2026-12-02
 ### Changed
