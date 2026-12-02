@@ -753,6 +753,8 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(HotState::default())
         .manage(ocr::OcrState::default())
         .manage(clipboard::ClipboardState::default())
