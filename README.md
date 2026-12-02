@@ -78,7 +78,10 @@ Todo Pull Request e todo push em `develop` e `main` passam pelo workflow de CI (
 ## 🔒 Privacidade
 
 - Sem conta, sem rastreamento e sem analytics. As preferências ficam em `settings.json`, na pasta de configuração do app no seu computador.
-- A única chamada externa é a busca de **letras sincronizadas** no [LRCLIB](https://lrclib.net): são enviados só o título, o artista e a duração da faixa. Dá para desligar em **Configurações → Letras sincronizadas**.
+- Chamadas externas, todas opcionais:
+  - **Letras sincronizadas** no [LRCLIB](https://lrclib.net): só o título, o artista e a duração da faixa. Dá para desligar em **Configurações → Letras sincronizadas**.
+  - **Clima** no [Open-Meteo](https://open-meteo.com): só o nome da cidade que você buscar e, depois, as coordenadas dela. Sem cidade escolhida, nada é enviado.
+- O histórico da área de transferência fica desligado por padrão e, ligado, guarda os textos só na memória.
 
 ---
 
