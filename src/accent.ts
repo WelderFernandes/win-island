@@ -5,6 +5,22 @@ import { useEffect, useState } from "react";
 
 export type Rgb = [number, number, number];
 
+/** Cores de destaque escolhidas nas configurações. "auto" usa a capa do álbum. */
+export const ACCENT_PRESETS: { id: string; label: string; color: string }[] = [
+  { id: "auto", label: "Automática", color: "" },
+  { id: "rosa", label: "Rosa", color: "#ff375f" },
+  { id: "azul", label: "Azul", color: "#0a84ff" },
+  { id: "verde", label: "Verde", color: "#30d158" },
+  { id: "laranja", label: "Laranja", color: "#ff9f0a" },
+  { id: "roxo", label: "Roxo", color: "#bf5af2" },
+];
+
+/** Cor fixa da configuração; null = automática (capa do álbum). */
+export function presetColor(id: string): string | null {
+  const preset = ACCENT_PRESETS.find((p) => p.id === id);
+  return preset && preset.id !== "auto" ? preset.color : null;
+}
+
 const SAMPLE = 24; // a capa é reduzida para 24×24 antes da análise
 const MIN_SATURATION = 0.25;
 

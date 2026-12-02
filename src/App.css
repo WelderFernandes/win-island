@@ -133,7 +133,7 @@ body,
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  background: linear-gradient(135deg, var(--accent, #3b82f6), var(--accent-end, #8b5cf6));
   cursor: pointer;
 }
 

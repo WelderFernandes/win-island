@@ -6,6 +6,10 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+### Added
+- **Cor de destaque:** em Configurações → Aparência, escolha Automática (a cor da capa do álbum, como antes) ou uma cor fixa (rosa, azul, verde, laranja ou roxo) para a barra de progresso, o equalizador, a capa do notch em descanso e os botões do player.
+- **IA no texto copiado (opcional, desligada por padrão):** depois do Ctrl+Alt+T, o texto pode ser resumido ou traduzido pela API da Anthropic, e o resultado vai para a área de transferência. A chave de API fica no Gerenciador de Credenciais do Windows. Sem ação ligada, o texto nunca sai do computador.
+
 ## [v0.5.0] - 2026-12-02
 ### Added
 - **Atualizações:** o app checa novas versões ao abrir e a cada 6 horas (desligável em Configurações). Quando há uma versão nova, Configurações mostra as notas e o botão "Atualizar e reiniciar"; a instalação é sempre sua escolha.

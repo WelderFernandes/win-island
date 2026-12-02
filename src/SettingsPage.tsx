@@ -10,6 +10,7 @@ import {
   Music,
   RefreshCw,
   Settings2,
+  Sparkles,
   Timer,
   type LucideIcon,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import {
   type BoolSetting,
   type NumberSetting,
 } from "./settings";
+import { ACCENT_PRESETS } from "./accent";
 import "./SettingsPage.css";
 
 type Option = { key: BoolSetting; title: string; hint: string; requires?: BoolSetting };
@@ -87,6 +89,7 @@ type CategoryId =
   | "widgets"
   | "productivity"
   | "calendar"
+  | "ai"
   | "clipboard"
   | "updates"
   | "about";
@@ -98,6 +101,7 @@ const CATEGORIES: { id: CategoryId; title: string; icon: LucideIcon; tint: strin
   { id: "widgets", title: "Widgets", icon: LayoutGrid, tint: "#5e5ce6" },
   { id: "productivity", title: "Produtividade", icon: Timer, tint: "#ff9f0a" },
   { id: "calendar", title: "Google Calendar", icon: CalendarDays, tint: "#30d158" },
+  { id: "ai", title: "Inteligência artificial", icon: Sparkles, tint: "#bf5af2" },
   { id: "clipboard", title: "Área de transferência", icon: ClipboardList, tint: "#64d2ff" },
   { id: "updates", title: "Atualizações", icon: RefreshCw, tint: "#bf5af2" },
   { id: "about", title: "Sobre", icon: Info, tint: "#636366" },
@@ -144,6 +148,9 @@ export default function SettingsPage() {
   const body: Record<CategoryId, React.ReactNode> = {
     general: (
       <>
+        <Group title="Aparência">
+          <AccentPicker />
+        </Group>
         <Group title="Inicialização">
           <Toggle
             title="Iniciar com o Windows"
@@ -207,6 +214,11 @@ export default function SettingsPage() {
     calendar: (
       <Group title="Agenda">
         <CalendarField />
+      </Group>
+    ),
+    ai: (
+      <Group title="Texto copiado (OCR)">
+        <AiField />
       </Group>
     ),
     clipboard: (
@@ -282,6 +294,128 @@ export default function SettingsPage() {
         <p className="foot">As preferências são salvas neste computador e aplicadas na hora.</p>
       </div>
     </main>
+  );
+}
+
+/** Escolha da cor de destaque: "Automática" usa a capa do álbum; as outras são fixas. */
+function AccentPicker() {
+  const settings = useSettings();
+  return (
+    <div className="accent-picker" role="radiogroup" aria-label="Cor de destaque">
+      {ACCENT_PRESETS.map((p) => {
+        const selected = settings.accent === p.id;
+        return (
+          <button
+            key={p.id}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={p.label}
+            title={p.label}
+            className={`accent-swatch${selected ? " selected" : ""}`}
+            style={p.color ? { background: p.color } : undefined}
+            onClick={() => updateSettings({ accent: p.id }).catch(console.error)}
+          >
+            {p.id === "auto" ? "Auto" : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Ação de IA sobre o texto que o OCR copia. Desligada por padrão: quando ligada, o texto vai
+ * para a API da Anthropic. A chave fica no Gerenciador de Credenciais do Windows.
+ */
+function AiField() {
+  const settings = useSettings();
+  const [keySaved, setKeySaved] = useState(false);
+  const [key, setKey] = useState("");
+  const [lang, setLang] = useState(settings.ai_target_lang);
+  const [message, setMessage] = useState<string | null>(null);
+  useEffect(() => setLang(settings.ai_target_lang), [settings.ai_target_lang]);
+  useEffect(() => {
+    if (!IN_TAURI) return;
+    invoke<boolean>("ai_api_key_saved").then(setKeySaved).catch(console.error);
+  }, []);
+
+  const saveKey = async () => {
+    setMessage(null);
+    try {
+      await invoke("set_ai_api_key", { key });
+      setKey("");
+      setKeySaved(key.trim() !== "");
+      setMessage(key.trim() ? "Chave salva." : "Chave removida.");
+    } catch (err) {
+      setMessage(String(err));
+    }
+  };
+
+  return (
+    <>
+      <label className="toggle">
+        <span className="text">
+          <span className="title">Ação</span>
+          <span className="hint">
+            Depois de ler um texto com Ctrl+Alt+T, resume ou traduz e copia o resultado. Com a opção desligada, o texto nunca sai do computador.
+          </span>
+        </span>
+        <span className="number">
+          <select
+            className="text-input"
+            value={settings.ai_action}
+            onChange={(e) => updateSettings({ ai_action: e.target.value }).catch(console.error)}
+            aria-label="Ação de IA"
+          >
+            <option value="off">Desligada</option>
+            <option value="summarize">Resumir</option>
+            <option value="translate">Traduzir</option>
+          </select>
+        </span>
+      </label>
+      {settings.ai_action === "translate" && (
+        <label className="toggle">
+          <span className="text">
+            <span className="title">Idioma da tradução</span>
+          </span>
+          <span className="number">
+            <input
+              className="text-input"
+              type="text"
+              value={lang}
+              onChange={(e) => setLang(e.target.value)}
+              onBlur={() => updateSettings({ ai_target_lang: lang.trim() || "inglês" }).catch(console.error)}
+              aria-label="Idioma da tradução"
+            />
+          </span>
+        </label>
+      )}
+      <label className="toggle">
+        <span className="text">
+          <span className="title">Chave de API da Anthropic</span>
+          <span className="hint">
+            {message ?? (keySaved ? "Chave salva neste computador." : "Nenhuma chave salva.")}
+          </span>
+        </span>
+        <span className="number">
+          <input
+            className="text-input url"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && saveKey()}
+            aria-label="Chave de API da Anthropic"
+            placeholder={keySaved ? "•••••• (salva)" : "sk-ant-…"}
+          />
+          <button type="button" className="text-input" onClick={saveKey} disabled={!key.trim() && !keySaved}>
+            {key.trim() ? "Salvar" : "Remover"}
+          </button>
+        </span>
+      </label>
+    </>
   );
 }
 

@@ -33,8 +33,14 @@ export interface Settings {
   countdown_date: string;
   /** Endereço iCal secreto do Google Calendar; vazio = desligado. */
   calendar_ics_url: string;
+  /** Ação de IA sobre o texto do OCR: "off", "summarize" ou "translate" (espelha ai_action). */
+  ai_action: string;
+  /** Idioma da tradução, em texto livre (espelha ai_target_lang). */
+  ai_target_lang: string;
   /** Verifica novas versões ao abrir e a cada 6 horas (só avisa). */
   auto_update: boolean;
+  /** Cor de destaque: "auto" (capa do álbum) ou um nome de ACCENT_PRESETS. */
+  accent: string;
 }
 
 /** Chaves das opções liga/desliga. */
@@ -81,7 +87,10 @@ export const DEFAULT_SETTINGS: Settings = {
   countdown_label: "Ano Novo",
   countdown_date: "",
   calendar_ics_url: "",
+  ai_action: "off",
+  ai_target_lang: "inglês",
   auto_update: true,
+  accent: "auto",
 };
 
 export const SETTINGS_CHANGED = "settings-changed";
