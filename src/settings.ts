@@ -14,6 +14,8 @@ export interface Settings {
   clipboard_history: boolean;
   /** Páginas do notch expandido, em ordem (normalizar com normalizePages). */
   pages: string[];
+  /** Páginas já conhecidas (controle do Rust para mostrar páginas novas uma vez). */
+  pages_seen: string[];
   water_goal_ml: number;
   water_cup_ml: number;
   /** Minutos entre lembretes de água (0 = desligado). */
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   art_colors: true,
   clipboard_history: false,
   pages: ["music", "todo", "timer", "water", "shelf", "clipboard"],
+  pages_seen: ["music", "todo", "timer", "water", "shelf", "clipboard"],
   water_goal_ml: 2000,
   water_cup_ml: 250,
   water_reminder_min: 60,

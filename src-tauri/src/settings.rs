@@ -8,6 +8,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 pub const FILE_NAME: &str = "settings.json";
+
+/// Todas as páginas do notch, na ordem padrão (espelho de ALL_PAGES em src/pages.ts).
+pub const ALL_PAGES: [&str; 6] = ["music", "todo", "timer", "water", "shelf", "clipboard"];
 pub const CHANGED_EVENT: &str = "settings-changed";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +32,11 @@ pub struct Settings {
     /// Páginas do notch expandido, na ordem em que aparecem (a de música é obrigatória;
     /// o frontend normaliza a lista).
     pub pages: Vec<String>,
+    /// Páginas que o usuário já conhece. Uma página nova (de uma versão mais recente) entra
+    /// no fim de `pages` uma única vez; uma que ele escondeu continua escondida.
+    /// Ausente no arquivo (versões antigas) = vazio, para as páginas novas aparecerem.
+    #[serde(default)]
+    pub pages_seen: Vec<String>,
     /// Meta diária de água e tamanho do copo, em ml.
     pub water_goal_ml: u32,
     pub water_cup_ml: u32,
@@ -48,9 +56,8 @@ impl Default for Settings {
             lyrics_in_notch: false,
             art_colors: true,
             clipboard_history: false,
-            pages: ["music", "todo", "timer", "water", "shelf", "clipboard"]
-                .map(String::from)
-                .to_vec(),
+            pages: ALL_PAGES.map(String::from).to_vec(),
+            pages_seen: ALL_PAGES.map(String::from).to_vec(),
             water_goal_ml: 2000,
             water_cup_ml: 250,
             water_reminder_min: 60,
@@ -77,6 +84,23 @@ pub fn merge(current: &Settings, patch: &serde_json::Value) -> Result<Settings, 
     serde_json::from_value(merged).map_err(|e| e.to_string())
 }
 
+/// Mostra páginas que surgiram numa versão nova: entram no fim da lista uma única vez.
+/// Devolve se algo mudou (para salvar).
+pub fn add_new_pages(settings: &mut Settings) -> bool {
+    let mut changed = false;
+    for id in ALL_PAGES {
+        if settings.pages_seen.iter().any(|p| p == id) {
+            continue;
+        }
+        if !settings.pages.iter().any(|p| p == id) {
+            settings.pages.push(id.to_owned());
+        }
+        settings.pages_seen.push(id.to_owned());
+        changed = true;
+    }
+    changed
+}
+
 /// Lê as preferências; arquivo ausente ou inválido volta ao padrão.
 pub fn load(path: &Path) -> Settings {
     std::fs::read_to_string(path)
@@ -101,8 +125,14 @@ pub struct SettingsState {
 
 impl SettingsState {
     pub fn load_from(path: PathBuf) -> Self {
+        let mut settings = load(&path);
+        if add_new_pages(&mut settings)
+            && let Err(err) = save(&path, &settings)
+        {
+            eprintln!("não foi possível salvar as páginas novas: {err}");
+        }
         Self {
-            current: Mutex::new(load(&path)),
+            current: Mutex::new(settings),
             path,
         }
     }
@@ -170,6 +200,32 @@ mod tests {
         assert!(merge(&Settings::default(), &json!({ "show_clock": "sim" })).is_err());
         assert!(merge(&Settings::default(), &json!(true)).is_err());
         assert!(merge(&Settings::default(), &json!({ "water_goal_ml": -1 })).is_err());
+    }
+
+    #[test]
+    fn new_pages_show_up_once_for_existing_users() {
+        // arquivo salvo antes da prateleira existir
+        let mut s: Settings = serde_json::from_str(
+            r#"{ "pages": ["music", "todo", "timer", "water", "clipboard"] }"#,
+        )
+        .unwrap();
+        assert!(add_new_pages(&mut s));
+        assert_eq!(s.pages.last().map(String::as_str), Some("shelf"));
+        assert!(!add_new_pages(&mut s), "só na primeira vez");
+    }
+
+    #[test]
+    fn hidden_pages_stay_hidden() {
+        let mut s = Settings::default();
+        s.pages.retain(|p| p != "water");
+        assert!(!add_new_pages(&mut s));
+        assert!(!s.pages.iter().any(|p| p == "water"));
+    }
+
+    #[test]
+    fn defaults_already_know_every_page() {
+        let mut s = Settings::default();
+        assert!(!add_new_pages(&mut s));
     }
 
     #[test]
