@@ -1,5 +1,17 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { invoke } from "@tauri-apps/api/core";
+import {
+  CalendarDays,
+  ClipboardList,
+  Info,
+  Layers,
+  LayoutGrid,
+  Music,
+  Settings2,
+  Timer,
+  type LucideIcon,
+} from "lucide-react";
 import { ALL_PAGES, movePage, normalizePages, togglePage, type PageId } from "./pages";
 import { ALL_WIDGETS, TIME_ZONES, geocodeUrl, normalizeWidgets, parseGeocode, type WidgetId } from "./widgets";
 import {
@@ -61,9 +73,33 @@ const OPTIONS: Option[] = [
   },
 ];
 
+type CategoryId = "general" | "music" | "pages" | "widgets" | "productivity" | "calendar" | "clipboard" | "about";
+
+const CATEGORIES: { id: CategoryId; title: string; icon: LucideIcon; tint: string }[] = [
+  { id: "general", title: "Geral", icon: Settings2, tint: "#8e8e93" },
+  { id: "music", title: "Música e letras", icon: Music, tint: "#ff375f" },
+  { id: "pages", title: "Páginas", icon: Layers, tint: "#0a84ff" },
+  { id: "widgets", title: "Widgets", icon: LayoutGrid, tint: "#5e5ce6" },
+  { id: "productivity", title: "Produtividade", icon: Timer, tint: "#ff9f0a" },
+  { id: "calendar", title: "Google Calendar", icon: CalendarDays, tint: "#30d158" },
+  { id: "clipboard", title: "Área de transferência", icon: ClipboardList, tint: "#64d2ff" },
+  { id: "about", title: "Sobre", icon: Info, tint: "#636366" },
+];
+
+/** Título de cada categoria, com a seção (grupo) e os campos dela. */
+function Group(props: { title: string; children: React.ReactNode }) {
+  return (
+    <>
+      <h2>{props.title}</h2>
+      <section>{props.children}</section>
+    </>
+  );
+}
+
 export default function SettingsPage() {
   const settings = useSettings();
   const [autostart, setAutostart] = useState(false);
+  const [active, setActive] = useState<CategoryId>("general");
 
   useEffect(() => {
     document.title = "win-island — Configurações";
@@ -75,65 +111,151 @@ export default function SettingsPage() {
     setAutostart(await invoke<boolean>("set_autostart", { enabled: !autostart }));
   };
 
-  return (
-    <main className="settings">
-      <h1>Configurações</h1>
+  const flip = (key: BoolSetting) => () => updateSettings({ [key]: !settings[key] }).catch(console.error);
+  const byKey = (keys: BoolSetting[]) => OPTIONS.filter((o) => keys.includes(o.key));
+  const option = (o: Option) => (
+    <Toggle
+      key={o.key}
+      title={o.title}
+      hint={o.hint}
+      checked={settings[o.key]}
+      disabled={o.requires ? !settings[o.requires] : false}
+      onChange={flip(o.key)}
+    />
+  );
 
-      <section>
-        {OPTIONS.map((o) => (
+  const body: Record<CategoryId, React.ReactNode> = {
+    general: (
+      <>
+        <Group title="Inicialização">
           <Toggle
-            key={o.key}
-            title={o.title}
-            hint={o.hint}
-            checked={settings[o.key]}
-            disabled={o.requires ? !settings[o.requires] : false}
-            onChange={() => updateSettings({ [o.key]: !settings[o.key] }).catch(console.error)}
+            title="Iniciar com o Windows"
+            hint="Abre o win-island automaticamente ao entrar no Windows."
+            checked={autostart}
+            onChange={toggleAutostart}
           />
-        ))}
-      </section>
-
-      <h2>Páginas do notch</h2>
-      <section>
+        </Group>
+        <Group title="Notch">
+          {byKey(["hide_in_fullscreen", "show_clock"]).map(option)}
+        </Group>
+      </>
+    ),
+    music: (
+      <Group title="Player">{byKey(["show_lyrics", "lyrics_in_notch", "art_colors"]).map(option)}</Group>
+    ),
+    pages: (
+      <Group title="Ordem e visibilidade">
         <PagesEditor pages={normalizePages(settings.pages)} />
-      </section>
-
-      <h2>Google Calendar</h2>
-      <section>
-        <CalendarField />
-      </section>
-
-      <h2>Widgets</h2>
-      <section>
+      </Group>
+    ),
+    widgets: (
+      <Group title="Widgets">
         <WidgetsEditor />
-      </section>
+      </Group>
+    ),
+    productivity: (
+      <>
+        <Group title="Pomodoro">
+          {NUMBERS.filter((n) => n.key.startsWith("pomodoro")).map((n) => (
+            <NumberField
+              key={n.key}
+              title={n.title}
+              hint={n.hint}
+              unit={n.unit}
+              value={settings[n.key]}
+              onCommit={(text) => {
+                const value = clampSetting(n.key, text);
+                if (value !== null) updateSettings({ [n.key]: value }).catch(console.error);
+              }}
+            />
+          ))}
+        </Group>
+        <Group title="Água">
+          {NUMBERS.filter((n) => n.key.startsWith("water")).map((n) => (
+            <NumberField
+              key={n.key}
+              title={n.title}
+              hint={n.hint}
+              unit={n.unit}
+              value={settings[n.key]}
+              onCommit={(text) => {
+                const value = clampSetting(n.key, text);
+                if (value !== null) updateSettings({ [n.key]: value }).catch(console.error);
+              }}
+            />
+          ))}
+        </Group>
+      </>
+    ),
+    calendar: (
+      <Group title="Agenda">
+        <CalendarField />
+      </Group>
+    ),
+    clipboard: (
+      <Group title="Histórico">{byKey(["clipboard_history"]).map(option)}</Group>
+    ),
+    about: (
+      <Group title="win-island">
+        <div className="about">
+          <p>Notch para Windows, com música, tarefas, widgets e mais.</p>
+          <p className="muted">Código aberto sob a licença Apache-2.0.</p>
+          <p className="muted">
+            Suas preferências ficam neste computador e valem na hora. Nada é enviado a terceiros, exceto as buscas
+            opcionais (letras, clima e agenda).
+          </p>
+        </div>
+      </Group>
+    ),
+  };
 
-      <h2>Produtividade</h2>
-      <section>
-        {NUMBERS.map((n) => (
-          <NumberField
-            key={n.key}
-            title={n.title}
-            hint={n.hint}
-            unit={n.unit}
-            value={settings[n.key]}
-            onCommit={(text) => {
-              const value = clampSetting(n.key, text);
-              if (value !== null) updateSettings({ [n.key]: value }).catch(console.error);
-            }}
-          />
-        ))}
-      </section>
+  return (
+    <main className="settings-shell">
+      <LayoutGroup id="settings-nav">
+        <nav className="sidebar" aria-label="Categorias">
+          {CATEGORIES.map((c) => {
+            const Icon = c.icon;
+            const isActive = active === c.id;
+            return (
+              <button
+                key={c.id}
+                className={isActive ? "nav-item active" : "nav-item"}
+                onClick={() => setActive(c.id)}
+                aria-current={isActive ? "page" : undefined}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="nav-pill"
+                    className="nav-pill"
+                    transition={{ type: "spring", stiffness: 500, damping: 40, mass: 0.8 }}
+                  />
+                )}
+                <span className="nav-tile" style={{ background: c.tint }}>
+                  <Icon size={14} strokeWidth={2.2} />
+                </span>
+                <span className="nav-label">{c.title}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </LayoutGroup>
 
-      <section>
-        <Toggle
-          title="Iniciar com o Windows"
-          hint="Abre o win-island automaticamente ao entrar no Windows."
-          checked={autostart}
-          onChange={toggleAutostart}
-        />
-      </section>
-
-      <p className="foot">As preferências são salvas neste computador e aplicadas na hora.</p>
+      <div className="content">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={active}
+            className="pane"
+            initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: -6, filter: "blur(3px)" }}
+            transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
+          >
+            <h1>{CATEGORIES.find((c) => c.id === active)?.title}</h1>
+            {body[active]}
+          </motion.div>
+        </AnimatePresence>
+        <p className="foot">As preferências são salvas neste computador e aplicadas na hora.</p>
+      </div>
     </main>
   );
 }
