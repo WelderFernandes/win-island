@@ -247,7 +247,12 @@
   text-align: left;
 }
 
-.number .text-input.date {
+.number .text-input.url {
+  width: 200px;
+  font-size: 12px;
+}
+
+.text-input.date {
   width: 130px;
   color-scheme: dark;
 }
