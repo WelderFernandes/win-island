@@ -1,3 +1,31 @@
+/* Tokens do Berê: espelho de src/tokens.ts. Ainda não são usados pelos estilos existentes. */
+:root {
+  --bere-obsidian: #101116;
+  --bere-graphite: #191923;
+  --bere-surface: #252432;
+  --bere-violet: #9875f5;
+  --bere-lavender: #c5a9ff;
+  --bere-gold: #e5c58b;
+
+  --bere-success: #55c99a;
+  --bere-warning: #e8b568;
+  --bere-danger: #ef7181;
+  --bere-info: #7da9f7;
+
+  --bere-text-primary: #f3f0fa;
+  --bere-text-secondary: #a8a3b5;
+  --bere-text-muted: #777384;
+
+  --bere-glass: rgba(25, 25, 35, 0.78);
+  --bere-glass-elevated: rgba(35, 31, 49, 0.88);
+  --bere-glass-border: rgba(255, 255, 255, 0.14);
+  --bere-glass-highlight: rgba(255, 255, 255, 0.08);
+
+  --bere-duration-fast: 150ms;
+  --bere-duration-normal: 250ms;
+  --bere-duration-slow: 400ms;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
