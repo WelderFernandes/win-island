@@ -188,7 +188,7 @@ pub fn open_window(app: &tauri::AppHandle) -> tauri::Result<()> {
         tauri::WebviewUrl::App("index.html?view=settings".into()),
     )
     .title("win-island — Configurações")
-    .inner_size(440.0, 640.0)
+    .inner_size(720.0, 520.0)
     .resizable(false)
     .maximizable(false)
     .center()
