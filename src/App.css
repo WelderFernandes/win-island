@@ -392,11 +392,20 @@ body,
 .page-frame {
   top: 0;
   height: 172px;
+  pointer-events: none;
 }
 
+/* o contêiner das páginas não captura cliques: senão cobre a barra do topo (configurações e fechar).
+   Só o conteúdo das páginas (música, tarefas etc.) recebe o mouse. */
 .page-slot {
   position: absolute;
   inset: 0;
+  pointer-events: none;
+}
+
+.page-slot .lay,
+.page-slot .page-body {
+  pointer-events: auto;
 }
 
 /* dentro da moldura (controlada pelo draw), os blocos da música ficam visíveis */
