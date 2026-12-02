@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_WIDGETS,
+  countdownDate,
+  daysToFullMoon,
   daysUntil,
   geocodeUrl,
   moonPhase,
   normalizeWidgets,
   parseForecast,
   parseGeocode,
+  timeZoneName,
   weatherInfo,
   weatherUrl,
   worldClock,
@@ -110,5 +113,29 @@ describe("Open-Meteo", () => {
     };
     expect(parseForecast(json)).toEqual({ temp: 28, code: 2, isDay: true, max: 31, min: 23 });
     expect(parseForecast({ current: {} })).toBeNull();
+  });
+});
+
+describe("daysToFullMoon", () => {
+  it("é perto de zero na lua cheia e perto de 14,8 na nova", () => {
+    expect(daysToFullMoon(moonPhase(new Date(Date.UTC(2024, 0, 25, 17, 54))))).toBeLessThan(0.5);
+    const fromNew = daysToFullMoon(moonPhase(new Date(Date.UTC(2024, 0, 11, 11, 57))));
+    expect(fromNew).toBeGreaterThan(14);
+    expect(fromNew).toBeLessThan(15.5);
+  });
+});
+
+describe("countdownDate", () => {
+  it("usa a data configurada ou, sem data, o próximo Ano Novo", () => {
+    expect(countdownDate("2027-03-10", new Date(2026, 11, 2))).toBe("2027-03-10");
+    expect(countdownDate("", new Date(2026, 11, 2))).toBe("2027-01-01");
+    expect(countdownDate("", new Date(2027, 0, 1))).toBe("2028-01-01");
+  });
+});
+
+describe("timeZoneName", () => {
+  it("dá o nome da cidade dos fusos conhecidos e um nome legível para os outros", () => {
+    expect(timeZoneName("Asia/Tokyo")).toBe("Tóquio");
+    expect(timeZoneName("America/Port_of_Spain")).toBe("Port of Spain");
   });
 });

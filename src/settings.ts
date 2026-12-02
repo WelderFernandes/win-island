@@ -22,6 +22,15 @@ export interface Settings {
   water_reminder_min: number;
   pomodoro_focus_min: number;
   pomodoro_break_min: number;
+  /** Os dois widgets da página Widgets (normalizar com normalizeWidgets). */
+  widgets: string[];
+  weather_place: string;
+  weather_lat: number | null;
+  weather_lon: number | null;
+  world_clock_tz: string;
+  countdown_label: string;
+  /** "AAAA-MM-DD"; vazio = próximo Ano Novo. */
+  countdown_date: string;
 }
 
 /** Chaves das opções liga/desliga. */
@@ -53,13 +62,20 @@ export const DEFAULT_SETTINGS: Settings = {
   lyrics_in_notch: false,
   art_colors: true,
   clipboard_history: false,
-  pages: ["music", "todo", "timer", "water", "shelf", "clipboard"],
-  pages_seen: ["music", "todo", "timer", "water", "shelf", "clipboard"],
+  pages: ["music", "todo", "timer", "water", "widgets", "shelf", "clipboard"],
+  pages_seen: ["music", "todo", "timer", "water", "widgets", "shelf", "clipboard"],
   water_goal_ml: 2000,
   water_cup_ml: 250,
   water_reminder_min: 60,
   pomodoro_focus_min: 25,
   pomodoro_break_min: 5,
+  widgets: ["weather", "clock"],
+  weather_place: "",
+  weather_lat: null,
+  weather_lon: null,
+  world_clock_tz: "Europe/London",
+  countdown_label: "Ano Novo",
+  countdown_date: "",
 };
 
 export const SETTINGS_CHANGED = "settings-changed";

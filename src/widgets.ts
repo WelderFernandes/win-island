@@ -62,7 +62,18 @@ export function moonPhase(date: Date): MoonPhase {
   return { age, illumination, waxing: age < 0.5, name: p.name, emoji: p.emoji };
 }
 
+/** Dias até a próxima lua cheia. */
+export function daysToFullMoon(m: MoonPhase): number {
+  const toFull = m.age < 0.5 ? 0.5 - m.age : 1.5 - m.age;
+  return toFull * SYNODIC_DAYS;
+}
+
 // ---- contagem regressiva ------------------------------------------------------------------
+
+/** Data da contagem: a configurada ou, sem data, o próximo 1º de janeiro. */
+export function countdownDate(configured: string, now: Date): string {
+  return configured || `${now.getFullYear() + 1}-01-01`;
+}
 
 /** Dias de calendário de hoje até "AAAA-MM-DD" (0 = hoje, negativo = passou); inválida → null. */
 export function daysUntil(target: string, now: Date): number | null {
@@ -76,6 +87,26 @@ export function daysUntil(target: string, now: Date): number | null {
 }
 
 // ---- relógio mundial ----------------------------------------------------------------------
+
+/** Fusos comuns (IANA) e o nome da cidade em português. */
+export const TIME_ZONES: [string, string][] = [
+  ["America/Sao_Paulo", "São Paulo"],
+  ["America/Buenos_Aires", "Buenos Aires"],
+  ["America/Mexico_City", "Cidade do México"],
+  ["America/New_York", "Nova York"],
+  ["America/Los_Angeles", "Los Angeles"],
+  ["Europe/Lisbon", "Lisboa"],
+  ["Europe/London", "Londres"],
+  ["Europe/Paris", "Paris"],
+  ["Asia/Dubai", "Dubai"],
+  ["Asia/Shanghai", "Xangai"],
+  ["Asia/Tokyo", "Tóquio"],
+  ["Australia/Sydney", "Sydney"],
+];
+
+export function timeZoneName(tz: string): string {
+  return TIME_ZONES.find(([id]) => id === tz)?.[1] ?? (tz.split("/").pop() ?? tz).replace(/_/g, " ");
+}
 
 /** Hora "HH:MM" num fuso IANA e a diferença em horas para o horário local; fuso inválido → null. */
 export function worldClock(timeZone: string, now: Date): { time: string; offsetHours: number } | null {
