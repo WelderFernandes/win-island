@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { animate, motion, useMotionValue, type AnimationPlaybackControls } from "framer-motion";
+import { AnimatePresence, animate, motion, useMotionValue, type AnimationPlaybackControls } from "framer-motion";
 import {
   Play,
   Pause,
@@ -129,6 +129,14 @@ const DEMO_MEDIA: MediaSessionInfo = {
   duration_ms: 214_000,
 };
 
+/** Deslize das páginas no carrossel: vem do lado de onde se veio (dir = +1 ou -1). */
+const PAGE_SLIDE = {
+  enter: (dir: number) => ({ x: dir * 30, opacity: 0, filter: "blur(5px)" }),
+  center: { x: 0, opacity: 1, filter: "blur(0px)" },
+  exit: (dir: number) => ({ x: -dir * 30, opacity: 0, filter: "blur(5px)" }),
+};
+const PAGE_SPRING = { type: "spring" as const, stiffness: 380, damping: 34, mass: 0.9 };
+
 /** Aviso mostrado no notch por alguns segundos; `page` é aberta ao clicar nele. */
 interface NotchAlert {
   text: string;
@@ -219,6 +227,8 @@ export default function App() {
   const [page, setPage] = useState<PageId>("music");
   const pageRef = useRef<PageId>("music");
   pageRef.current = page;
+  // sentido da última troca de página (+1 = avançou, -1 = voltou), para o deslize
+  const [dir, setDir] = useState(1);
   const layRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const draw = useCallback(() => {
@@ -377,6 +387,46 @@ export default function App() {
     setPage("shelf");
     go("click");
   }, [shelf.dragging, pages, go]);
+
+  /** Troca de página com o sentido do deslize (conforme a ordem das abas). */
+  const goPage = (id: PageId) => {
+    const from = pages.indexOf(pageRef.current);
+    const to = pages.indexOf(id);
+    if (to < 0 || id === pageRef.current) return;
+    setDir(to >= from ? 1 : -1);
+    setPage(id);
+  };
+
+  // roda do mouse e setas do teclado trocam de página, com o notch aberto
+  const wheelAcc = useRef(0);
+  const wheelLockUntil = useRef(0);
+  const onWheel = (e: React.WheelEvent) => {
+    if (stageRef.current !== "expanded") return;
+    // listas roláveis (tarefas, copiados, prateleira) usam a roda para rolar
+    if ((e.target as HTMLElement).closest?.(".todo-list, .clip-list, .shelf-list")) return;
+    const now = performance.now();
+    if (now < wheelLockUntil.current) return;
+    wheelAcc.current += e.deltaY;
+    if (Math.abs(wheelAcc.current) < 40) return;
+    const step = wheelAcc.current > 0 ? 1 : -1;
+    wheelAcc.current = 0;
+    wheelLockUntil.current = now + 380; // uma página por gesto
+    const next = pages[pages.indexOf(pageRef.current) + step];
+    if (next) goPage(next);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (stageRef.current !== "expanded") return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const next = pages[pages.indexOf(pageRef.current) + (e.key === "ArrowRight" ? 1 : -1)];
+      if (next) goPage(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // goPage e pages mudam pouco; o efeito é só de teclado
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pages]);
 
   const onClose = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -546,6 +596,7 @@ export default function App() {
     <div
       className="stage"
       onClick={onStageClick}
+      onWheel={onWheel}
       style={accent ? ({ "--accent": accent } as React.CSSProperties) : undefined}
     >
       <svg className="shape" width="100%" height="100%" aria-hidden="true">
@@ -587,30 +638,9 @@ export default function App() {
           {cover}
         </div>
 
-        {/* aberto: abas das páginas (à esquerda) e configurações/fechar (à direita) */}
+        {/* aberto: configurações e fechar (no topo) */}
         <div className="lay topbar" ref={(el) => void (layRefs.current[4] = el)}>
-          <div className="tabs" role="tablist" aria-label="Páginas">
-            {pages.length > 1 &&
-              pages.map((id) => {
-                const Icon = PAGE_ICONS[id];
-                return (
-                  <button
-                    key={id}
-                    role="tab"
-                    aria-selected={page === id}
-                    className={page === id ? "ctrl-btn hdr-btn tab active" : "ctrl-btn hdr-btn tab"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPage(id);
-                    }}
-                    aria-label={PAGE_TITLES[id]}
-                    title={PAGE_TITLES[id]}
-                  >
-                    <Icon size={15} />
-                  </button>
-                );
-              })}
-          </div>
+          <div className="hdr-spacer" />
           <div className="hdr-actions">
             <button
               className="ctrl-btn hdr-btn"
@@ -633,134 +663,178 @@ export default function App() {
           </div>
         )}
 
-        {page === "music" && (
-        <>
-        <div className="lay hdr" ref={(el) => void (layRefs.current[0] = el)}>
-          <div className="track">
-            <span className="track-title">{mediaInfo.title}</span>
-            <span className="track-artist">{mediaInfo.artist}</span>
-            {lyricLine && (
-              <span className="track-lyric" key={lyricIndex}>
-                {lyricLine}
-              </span>
-            )}
-          </div>
-          {systemStatus.has_battery && (
-            <div className="batt">
-              {systemStatus.is_charging ? <BatteryCharging size={15} color="#22c55e" /> : <Battery size={15} />}
-              <span>{systemStatus.battery_percent}%</span>
-            </div>
-          )}
-        </div>
+        {/* moldura fixa do notch (posicionada pelo draw); dentro, o conteúdo desliza entre páginas */}
+        <div className="lay page-frame" ref={(el) => void (layRefs.current[5] = el)}>
+        <AnimatePresence initial={false} custom={dir}>
+          <motion.div
+            key={page}
+            className="page-slot"
+            custom={dir}
+            variants={PAGE_SLIDE}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={REDUCED ? { duration: 0 } : PAGE_SPRING}
+          >
+            {page === "music" && (
+              <>
+                <div className="lay hdr">
+                  <div className="track">
+                    <span className="track-title">{mediaInfo.title}</span>
+                    <span className="track-artist">{mediaInfo.artist}</span>
+                    {lyricLine && (
+                      <span className="track-lyric" key={lyricIndex}>
+                        {lyricLine}
+                      </span>
+                    )}
+                  </div>
+                  {systemStatus.has_battery && (
+                    <div className="batt">
+                      {systemStatus.is_charging ? <BatteryCharging size={15} color="#22c55e" /> : <Battery size={15} />}
+                      <span>{systemStatus.battery_percent}%</span>
+                    </div>
+                  )}
+                </div>
 
-        <div className="lay ctl" ref={(el) => void (layRefs.current[1] = el)}>
-          {(mediaInfo.duration_ms ?? 0) > 0 ? (
-            <div className="timeline">
-              <span className="time">{formatTime(mediaInfo.position_ms ?? 0)}</span>
-              <div
-                className="progress"
-                onClick={onSeek}
-                role="slider"
-                aria-label="Posição da faixa"
-                aria-valuemin={0}
-                aria-valuemax={mediaInfo.duration_ms}
-                aria-valuenow={mediaInfo.position_ms}
-              >
-                <div
-                  className={mediaInfo.is_playing ? "playing" : undefined}
-                  style={{
-                    width: `${progressFraction(mediaInfo.position_ms ?? 0, mediaInfo.duration_ms ?? 0) * 100}%`,
+                <div className="lay ctl">
+                  {(mediaInfo.duration_ms ?? 0) > 0 ? (
+                    <div className="timeline">
+                      <span className="time">{formatTime(mediaInfo.position_ms ?? 0)}</span>
+                      <div
+                        className="progress"
+                        onClick={onSeek}
+                        role="slider"
+                        aria-label="Posição da faixa"
+                        aria-valuemin={0}
+                        aria-valuemax={mediaInfo.duration_ms}
+                        aria-valuenow={mediaInfo.position_ms}
+                      >
+                        <div
+                          className={mediaInfo.is_playing ? "playing" : undefined}
+                          style={{
+                            width: `${progressFraction(mediaInfo.position_ms ?? 0, mediaInfo.duration_ms ?? 0) * 100}%`,
+                          }}
+                        />
+                      </div>
+                      <span className="time">{formatTime(mediaInfo.duration_ms ?? 0)}</span>
+                    </div>
+                  ) : (
+                    <div className="progress" />
+                  )}
+                  <div className="controls">
+                    <span />
+                    <div className="buttons">
+                      <button className="ctrl-btn" onClick={cmd("skip_previous")} aria-label="Anterior">
+                        <SkipBack size={18} />
+                      </button>
+                      <button
+                        className="ctrl-btn"
+                        onClick={togglePlay}
+                        aria-label={mediaInfo.is_playing ? "Pausar" : "Reproduzir"}
+                      >
+                        {mediaInfo.is_playing ? <Pause size={22} fill="white" /> : <Play size={22} fill="white" />}
+                      </button>
+                      <button className="ctrl-btn" onClick={cmd("skip_next")} aria-label="Próximo">
+                        <SkipForward size={18} />
+                      </button>
+                    </div>
+                    {volume ? (
+                      <div className="volume" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          className="ctrl-btn"
+                          onClick={toggleMute}
+                          aria-label={volume.muted ? "Ativar som" : "Silenciar"}
+                        >
+                          <VolumeGlyph size={16} />
+                        </button>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={volume.muted ? 0 : Math.round(volume.level * 100)}
+                          onChange={onVolumeInput}
+                          aria-label="Volume"
+                        />
+                      </div>
+                    ) : (
+                      <span />
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {page === "todo" && (
+              <div className="page-body">
+                <TodoPage api={todos} agenda={agenda} />
+              </div>
+            )}
+            {page === "timer" && (
+              <div className="page-body">
+                <TimerPage api={pomodoro} />
+              </div>
+            )}
+            {page === "water" && (
+              <div className="page-body">
+                <WaterPage api={water} />
+              </div>
+            )}
+            {page === "clipboard" && (
+              <div className="page-body">
+                <ClipboardPage api={clipHistory} />
+              </div>
+            )}
+            {page === "shelf" && (
+              <div className="page-body">
+                <ShelfPage api={shelf} />
+              </div>
+            )}
+            {page === "widgets" && (
+              <div className="page-body">
+                <WidgetsPage
+                  settings={settings}
+                  weather={weather}
+                  battery={{
+                    percent: systemStatus.battery_percent,
+                    charging: systemStatus.is_charging,
+                    hasBattery: systemStatus.has_battery,
                   }}
+                  pomodoro={pomodoro}
+                  water={water}
+                  todos={todos}
                 />
               </div>
-              <span className="time">{formatTime(mediaInfo.duration_ms ?? 0)}</span>
-            </div>
-          ) : (
-            <div className="progress" />
-          )}
-          <div className="controls">
-            <span />
-            <div className="buttons">
-              <button className="ctrl-btn" onClick={cmd("skip_previous")} aria-label="Anterior">
-                <SkipBack size={18} />
-              </button>
-              <button
-                className="ctrl-btn"
-                onClick={togglePlay}
-                aria-label={mediaInfo.is_playing ? "Pausar" : "Reproduzir"}
-              >
-                {mediaInfo.is_playing ? <Pause size={22} fill="white" /> : <Play size={22} fill="white" />}
-              </button>
-              <button className="ctrl-btn" onClick={cmd("skip_next")} aria-label="Próximo">
-                <SkipForward size={18} />
-              </button>
-            </div>
-            {volume ? (
-              <div className="volume" onClick={(e) => e.stopPropagation()}>
-                <button
-                  className="ctrl-btn"
-                  onClick={toggleMute}
-                  aria-label={volume.muted ? "Ativar som" : "Silenciar"}
-                >
-                  <VolumeGlyph size={16} />
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={volume.muted ? 0 : Math.round(volume.level * 100)}
-                  onChange={onVolumeInput}
-                  aria-label="Volume"
-                />
-              </div>
-            ) : (
-              <span />
             )}
-          </div>
+          </motion.div>
+        </AnimatePresence>
         </div>
-        </>
-        )}
 
-        {/* outras páginas: área abaixo da barra do topo */}
-        {page === "todo" && (
-          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
-            <TodoPage api={todos} agenda={agenda} />
-          </div>
-        )}
-        {page === "timer" && (
-          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
-            <TimerPage api={pomodoro} />
-          </div>
-        )}
-        {page === "water" && (
-          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
-            <WaterPage api={water} />
-          </div>
-        )}
-        {page === "clipboard" && (
-          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
-            <ClipboardPage api={clipHistory} />
-          </div>
-        )}
-        {page === "shelf" && (
-          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
-            <ShelfPage api={shelf} />
-          </div>
-        )}
-        {page === "widgets" && (
-          <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
-            <WidgetsPage
-              settings={settings}
-              weather={weather}
-              battery={{
-                percent: systemStatus.battery_percent,
-                charging: systemStatus.is_charging,
-                hasBattery: systemStatus.has_battery,
-              }}
-              pomodoro={pomodoro}
-              water={water}
-              todos={todos}
-            />
+        {/* rodapé: indicador de página; os botões aparecem quando o mouse passa por ele */}
+        {pages.length > 1 && (
+          <div className="lay footer" ref={(el) => void (layRefs.current[6] = el)} onClick={(e) => e.stopPropagation()}>
+            <div className="footer-dots" aria-hidden="true">
+              {pages.map((id) => (
+                <span key={id} className={id === page ? "dot active" : "dot"} />
+              ))}
+            </div>
+            <div className="footer-tabs" role="tablist" aria-label="Páginas">
+              {pages.map((id) => {
+                const Icon = PAGE_ICONS[id];
+                return (
+                  <button
+                    key={id}
+                    role="tab"
+                    aria-selected={page === id}
+                    className={page === id ? "footer-btn active" : "footer-btn"}
+                    onClick={() => goPage(id)}
+                    aria-label={PAGE_TITLES[id]}
+                    title={PAGE_TITLES[id]}
+                  >
+                    <Icon size={14} />
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
