@@ -53,6 +53,11 @@ const OPTIONS: Option[] = [
     title: "Cores da capa",
     hint: "Tinge o player com a cor predominante da capa do álbum.",
   },
+  {
+    key: "clipboard_history",
+    title: "Histórico da área de transferência",
+    hint: "Guarda os últimos 20 textos copiados, só na memória (some ao fechar o app). O que o gerenciador de senhas marca como privado fica de fora.",
+  },
 ];
 
 export default function SettingsPage() {

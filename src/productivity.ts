@@ -1,7 +1,10 @@
 // Estado das páginas de produtividade e seus lembretes. Vive no App (não na página),
 // para os lembretes funcionarem mesmo com o notch fechado.
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { IN_TAURI } from "./settings";
 import type { PageId } from "./pages";
 import { useStoredState } from "./storage";
 import {
@@ -152,5 +155,48 @@ export function useWater({ goalMl, cupMl, reminderMin }: WaterSettings, notify: 
       setLastAt(Date.now());
     }, [cupMl, setSaved, setLastAt]),
     undo: useCallback(() => setSaved((w) => removeCup(w, cupMl, new Date())), [cupMl, setSaved]),
+  };
+}
+
+export interface ClipboardApi {
+  enabled: boolean;
+  items: string[];
+  copy: (index: number) => Promise<boolean>;
+  remove: (index: number) => void;
+  clear: () => void;
+}
+
+/** Histórico da área de transferência, mantido pelo Rust (só na memória). */
+export function useClipboardHistory(enabled: boolean): ClipboardApi {
+  const [items, setItems] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!IN_TAURI) {
+      setItems(enabled ? ["Texto copiado de exemplo", "https://github.com/WelderFernandes/win-island"] : []);
+      return;
+    }
+    invoke<string[]>("get_clipboard_history").then(setItems).catch(console.error);
+    const un = listen<string[]>("clipboard-changed", (e) => setItems(e.payload));
+    return () => {
+      un.then((f) => f());
+    };
+  }, [enabled]);
+
+  return {
+    enabled,
+    items,
+    copy: useCallback(
+      (index: number) =>
+        IN_TAURI ? invoke<boolean>("copy_clipboard_item", { index }) : Promise.resolve(true),
+      [],
+    ),
+    remove: useCallback((index: number) => {
+      if (IN_TAURI) invoke<string[]>("remove_clipboard_item", { index }).then(setItems).catch(console.error);
+      else setItems((list) => list.filter((_, i) => i !== index));
+    }, []),
+    clear: useCallback(() => {
+      if (IN_TAURI) invoke("clear_clipboard_history").catch(console.error);
+      setItems([]);
+    }, []),
   };
 }
