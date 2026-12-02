@@ -97,6 +97,11 @@ export default function SettingsPage() {
         <PagesEditor pages={normalizePages(settings.pages)} />
       </section>
 
+      <h2>Google Calendar</h2>
+      <section>
+        <CalendarField />
+      </section>
+
       <h2>Widgets</h2>
       <section>
         <WidgetsEditor />
@@ -130,6 +135,50 @@ export default function SettingsPage() {
 
       <p className="foot">As preferências são salvas neste computador e aplicadas na hora.</p>
     </main>
+  );
+}
+
+/** Endereço iCal secreto do Google Calendar: a agenda do dia aparece nas Tarefas. */
+function CalendarField() {
+  const settings = useSettings();
+  const [text, setText] = useState(settings.calendar_ics_url);
+  const [message, setMessage] = useState<string | null>(null);
+  useEffect(() => setText(settings.calendar_ics_url), [settings.calendar_ics_url]);
+
+  const save = () => {
+    const value = text.trim();
+    if (value && !value.startsWith("https://calendar.google.com/calendar/ical/")) {
+      setMessage("Use o endereço iCal secreto do Google Calendar (começa com calendar.google.com).");
+      return;
+    }
+    setMessage(null);
+    updateSettings({ calendar_ics_url: value }).catch(console.error);
+  };
+
+  return (
+    <label className="toggle">
+      <span className="text">
+        <span className="title">Endereço iCal secreto</span>
+        <span className="hint">
+          {message ??
+            "Dá acesso de leitura à sua agenda. Fica só neste computador. Vazio = desligado. Veja em calendar.google.com → Configurações do calendário → Endereço secreto no formato iCal."}
+        </span>
+      </span>
+      <span className="number">
+        <input
+          className="text-input url"
+          type="text"
+          autoComplete="off"
+          spellCheck={false}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          aria-label="Endereço iCal secreto"
+          placeholder="https://calendar.google.com/…"
+        />
+      </span>
+    </label>
   );
 }
 

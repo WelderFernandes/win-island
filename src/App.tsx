@@ -37,7 +37,7 @@ import { useAccent } from "./accent";
 import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import { normalizePages, type PageId } from "./pages";
-import { useClipboardHistory, usePomodoro, useShelf, useTodos, useWater } from "./productivity";
+import { useAgenda, useClipboardHistory, usePomodoro, useShelf, useTodos, useWater } from "./productivity";
 import TodoPage from "./pages/TodoPage";
 import TimerPage from "./pages/TimerPage";
 import WaterPage from "./pages/WaterPage";
@@ -189,6 +189,7 @@ export default function App() {
   }, []);
   const notchWide = notchLyric || alert !== null;
   const todos = useTodos(notify);
+  const agenda = useAgenda(settings.calendar_ics_url, notify);
   const pomodoro = usePomodoro(
     { focusMin: settings.pomodoro_focus_min, breakMin: settings.pomodoro_break_min },
     notify,
@@ -723,7 +724,7 @@ export default function App() {
         {/* outras páginas: área abaixo da barra do topo */}
         {page === "todo" && (
           <div className="lay page-body" ref={(el) => void (layRefs.current[5] = el)}>
-            <TodoPage api={todos} />
+            <TodoPage api={todos} agenda={agenda} />
           </div>
         )}
         {page === "timer" && (

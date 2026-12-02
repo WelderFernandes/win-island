@@ -900,3 +900,34 @@ body,
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
   pointer-events: none;
 }
+
+/* agenda do Google Calendar, no topo das Tarefas */
+.agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+}
+
+.agenda-item {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agenda-time {
+  flex-shrink: 0;
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent, rgba(255, 255, 255, 0.6));
+}
+
+.agenda-error {
+  color: rgba(255, 255, 255, 0.5);
+}

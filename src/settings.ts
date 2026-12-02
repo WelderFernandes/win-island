@@ -31,6 +31,8 @@ export interface Settings {
   countdown_label: string;
   /** "AAAA-MM-DD"; vazio = próximo Ano Novo. */
   countdown_date: string;
+  /** Endereço iCal secreto do Google Calendar; vazio = desligado. */
+  calendar_ics_url: string;
 }
 
 /** Chaves das opções liga/desliga. */
@@ -76,6 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   world_clock_tz: "Europe/London",
   countdown_label: "Ano Novo",
   countdown_date: "",
+  calendar_ics_url: "",
 };
 
 export const SETTINGS_CHANGED = "settings-changed";
