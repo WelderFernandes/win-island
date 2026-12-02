@@ -14,9 +14,10 @@ describe("viewFromSearch", () => {
 });
 
 describe("DEFAULT_SETTINGS", () => {
-  it("espelha os padrões do Rust: tudo ligado, menos a letra no notch", () => {
-    const { lyrics_in_notch, ...rest } = DEFAULT_SETTINGS;
+  it("espelha os padrões do Rust: tudo ligado, menos letra no notch e histórico", () => {
+    const { lyrics_in_notch, clipboard_history, ...rest } = DEFAULT_SETTINGS;
     expect(lyrics_in_notch).toBe(false);
+    expect(clipboard_history).toBe(false);
     const bools = Object.values(rest).filter((v) => typeof v === "boolean");
     expect(bools.length).toBe(4);
     expect(bools.every(Boolean)).toBe(true);

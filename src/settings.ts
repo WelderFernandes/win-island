@@ -10,6 +10,8 @@ export interface Settings {
   show_lyrics: boolean;
   lyrics_in_notch: boolean;
   art_colors: boolean;
+  /** Histórico da área de transferência (só na memória; desligado por padrão). */
+  clipboard_history: boolean;
   /** Páginas do notch expandido, em ordem (normalizar com normalizePages). */
   pages: string[];
   water_goal_ml: number;
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   show_lyrics: true,
   lyrics_in_notch: false,
   art_colors: true,
+  clipboard_history: false,
   pages: ["music", "todo", "timer", "water"],
   water_goal_ml: 2000,
   water_cup_ml: 250,
