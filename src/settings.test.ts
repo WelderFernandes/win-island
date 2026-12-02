@@ -14,16 +14,17 @@ describe("viewFromSearch", () => {
 });
 
 describe("DEFAULT_SETTINGS", () => {
-  it("espelha os padrões do Rust: tudo ligado, menos a letra no notch", () => {
-    const { lyrics_in_notch, ...rest } = DEFAULT_SETTINGS;
+  it("espelha os padrões do Rust: tudo ligado, menos letra no notch e histórico", () => {
+    const { lyrics_in_notch, clipboard_history, ...rest } = DEFAULT_SETTINGS;
     expect(lyrics_in_notch).toBe(false);
+    expect(clipboard_history).toBe(false);
     const bools = Object.values(rest).filter((v) => typeof v === "boolean");
-    expect(bools.length).toBe(4);
+    expect(bools.length).toBe(4); // hide_in_fullscreen, show_clock, show_lyrics, art_colors
     expect(bools.every(Boolean)).toBe(true);
   });
 
   it("espelha os padrões de produtividade do Rust", () => {
-    expect(DEFAULT_SETTINGS.pages).toEqual(["music", "todo", "timer", "water"]);
+    expect(DEFAULT_SETTINGS.pages).toEqual(["music", "todo", "timer", "water", "shelf", "clipboard"]);
     expect(DEFAULT_SETTINGS.water_goal_ml).toBe(2000);
     expect(DEFAULT_SETTINGS.pomodoro_focus_min).toBe(25);
   });
