@@ -835,6 +835,32 @@ export default function App() {
             )}
           </motion.div>
         </AnimatePresence>
+        {pages.length > 1 && (
+          <>
+            <button
+              className="card-arrow left"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (prevPage) goPage(prevPage);
+              }}
+              disabled={!prevPage}
+              aria-label="Página anterior"
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <button
+              className="card-arrow right"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (nextPage) goPage(nextPage);
+              }}
+              disabled={!nextPage}
+              aria-label="Próxima página"
+            >
+              <ChevronRight size={14} />
+            </button>
+          </>
+        )}
         </div>
 
         {/* rodapé: setas e páginas aparecem com o mouse sobre ele; o notch cresce para caber */}
