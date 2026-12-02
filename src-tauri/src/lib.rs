@@ -2,6 +2,7 @@ mod clipboard;
 mod fullscreen;
 mod media_art;
 mod settings;
+mod shelf;
 mod source_app;
 mod timeline;
 mod tray;
@@ -603,6 +604,84 @@ fn clear_clipboard_history(app: tauri::AppHandle, state: tauri::State<clipboard:
     let _ = app.emit(clipboard::CHANGED_EVENT, Vec::<String>::new());
 }
 
+// ---- prateleira de arquivos -----------------------------------------------------------------
+
+#[tauri::command]
+fn get_shelf(state: tauri::State<shelf::ShelfState>) -> Vec<shelf::ShelfItem> {
+    state.list()
+}
+
+/// Abre um arquivo da prateleira com o app padrão do Windows (só itens da prateleira).
+#[tauri::command]
+fn open_shelf_item(
+    app: tauri::AppHandle,
+    state: tauri::State<shelf::ShelfState>,
+    index: usize,
+) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = state.path_at(index).ok_or("item não encontrado")?;
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+/// Mostra o arquivo selecionado na pasta, no Explorer.
+#[tauri::command]
+fn reveal_shelf_item(
+    app: tauri::AppHandle,
+    state: tauri::State<shelf::ShelfState>,
+    index: usize,
+) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = state.path_at(index).ok_or("item não encontrado")?;
+    app.opener()
+        .reveal_item_in_dir(path)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn remove_shelf_item(
+    state: tauri::State<shelf::ShelfState>,
+    index: usize,
+) -> Vec<shelf::ShelfItem> {
+    state.update(|s| {
+        s.remove(index);
+    })
+}
+
+#[tauri::command]
+fn clear_shelf(state: tauri::State<shelf::ShelfState>) -> Vec<shelf::ShelfItem> {
+    state.update(shelf::Shelf::clear)
+}
+
+/// Arquivos arrastados sobre o notch: avisa o frontend (para abrir a prateleira) e, ao soltar,
+/// guarda os caminhos. Eles vêm do evento nativo, nunca do JavaScript.
+fn handle_shelf_drops(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
+    use tauri::{DragDropEvent, Emitter, WindowEvent};
+    let app = app.clone();
+    window.on_window_event(move |event| {
+        let WindowEvent::DragDrop(drag) = event else {
+            return;
+        };
+        match drag {
+            DragDropEvent::Enter { .. } => {
+                let _ = app.emit(shelf::DRAG_EVENT, true);
+            }
+            DragDropEvent::Leave => {
+                let _ = app.emit(shelf::DRAG_EVENT, false);
+            }
+            DragDropEvent::Drop { paths, .. } => {
+                let list = app.state::<shelf::ShelfState>().update(|s| {
+                    s.add(paths);
+                });
+                let _ = app.emit(shelf::CHANGED_EVENT, &list);
+                let _ = app.emit(shelf::DRAG_EVENT, false);
+            }
+            _ => {}
+        }
+    });
+}
+
 /// Confere a área de transferência a cada 500 ms (só com a opção ligada). Desligar a opção
 /// apaga o histórico da memória na hora.
 #[cfg(windows)]
@@ -682,14 +761,23 @@ pub fn run() {
             get_clipboard_history,
             copy_clipboard_item,
             remove_clipboard_item,
-            clear_clipboard_history
+            clear_clipboard_history,
+            get_shelf,
+            open_shelf_item,
+            reveal_shelf_item,
+            remove_shelf_item,
+            clear_shelf
         ])
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
             app.manage(settings::SettingsState::load_from(
                 config_dir.join(settings::FILE_NAME),
             ));
+            app.manage(shelf::ShelfState::load_from(
+                config_dir.join(shelf::FILE_NAME),
+            ));
             if let Some(window) = app.get_webview_window("main") {
+                handle_shelf_drops(app.handle(), &window);
                 #[cfg(windows)]
                 setup_window_overlay(&window);
             }
