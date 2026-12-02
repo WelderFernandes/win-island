@@ -46,9 +46,9 @@ import ClipboardPage from "./pages/ClipboardPage";
 import ShelfPage from "./pages/ShelfPage";
 import WidgetsPage from "./pages/WidgetsPage";
 import { useWeather } from "./useWeather";
-import { NotchShell } from "./notch/NotchShell";
-import { NotchCompact } from "./notch/NotchCompact";
-import { NotchExpandedHeader } from "./notch/NotchExpandedHeader";
+import { NotchShell } from "./notch-components/NotchShell";
+import { NotchCompact } from "./notch-components/NotchCompact";
+import { NotchExpandedHeader } from "./notch-components/NotchExpandedHeader";
 
 // Ícone de cada página na barra de abas.
 const PAGE_ICONS: Record<PageId, typeof Music> = {
