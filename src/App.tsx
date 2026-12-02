@@ -16,8 +16,6 @@ import {
   LayoutGrid,
   Battery,
   BatteryCharging,
-  X,
-  Settings as SettingsIcon,
   Volume1,
   Volume2,
   VolumeX,
@@ -48,6 +46,9 @@ import ClipboardPage from "./pages/ClipboardPage";
 import ShelfPage from "./pages/ShelfPage";
 import WidgetsPage from "./pages/WidgetsPage";
 import { useWeather } from "./useWeather";
+import { NotchShell } from "./notch/NotchShell";
+import { NotchCompact } from "./notch/NotchCompact";
+import { NotchExpandedHeader } from "./notch/NotchExpandedHeader";
 
 // Ícone de cada página na barra de abas.
 const PAGE_ICONS: Record<PageId, typeof Music> = {
@@ -624,72 +625,37 @@ export default function App() {
   );
 
   return (
-    <div
-      className="stage"
+    <NotchShell
+      ref={clipRef}
+      pathRef={pathRef}
+      accent={accent}
       onClick={onStageClick}
       onWheel={onWheel}
-      style={
-        accent
-          ? ({ "--accent": accent, "--accent-end": `color-mix(in srgb, ${accent} 60%, #000)` } as React.CSSProperties)
-          : undefined
-      }
     >
-      <svg className="shape" width="100%" height="100%" aria-hidden="true">
-        <path ref={pathRef} />
-      </svg>
+      {accent && <div className="lay glow" ref={(el) => void (layRefs.current[3] = el)} />}
 
-      <div className="clip" ref={clipRef}>
-        {accent && <div className="lay glow" ref={(el) => void (layRefs.current[3] = el)} />}
+      <NotchCompact
+        ref={pillRef}
+        heroRef={heroRef}
+        titleRef={titleRef}
+        lyricRef={lyricRef}
+        title={mediaInfo.has_media ? mediaInfo.title : "Nenhuma mídia"}
+        showClock={settings.show_clock}
+        now={now}
+        notchWide={notchWide}
+        notchText={notchText}
+        lyricKey={alert ? `aviso:${alert.text}` : lyricIndex}
+        hasMedia={mediaInfo.has_media}
+        isPlaying={mediaInfo.is_playing}
+        cover={cover}
+        onCoverClick={onCoverClick}
+      />
 
-        {/* descanso: capa (no .hero) + equalizador; compacto: + título */}
-        <div className="pill" ref={pillRef}>
-          <span className="pill-text">
-            <span className="pill-info" ref={titleRef}>
-              <span className="pill-title">{mediaInfo.has_media ? mediaInfo.title : "Nenhuma mídia"}</span>
-              {settings.show_clock && <span className="pill-time">{formatClock(now)}</span>}
-            </span>
-            {notchWide && (
-              <span className="pill-lyric" ref={lyricRef}>
-                <span className="pill-lyric-line" key={alert ? `aviso:${alert.text}` : lyricIndex}>
-                  {notchText}
-                </span>
-              </span>
-            )}
-          </span>
-          {mediaInfo.has_media && (
-            <div className="eq">
-              {[0.4, 0.8, 0.5, 0.9, 0.3].map((hgt, i) => (
-                <motion.i
-                  key={i}
-                  animate={mediaInfo.is_playing ? { height: [hgt * 14, 14, 4, hgt * 12] } : { height: 3 }}
-                  transition={{ repeat: Infinity, repeatType: "reverse", duration: 0.5 + i * 0.1, ease: "easeInOut" }}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="hero" ref={heroRef} onClick={onCoverClick} title="Abrir o player">
-          {cover}
-        </div>
-
-        {/* aberto: configurações e fechar (no topo) */}
-        <div className="lay topbar" ref={(el) => void (layRefs.current[4] = el)}>
-          <div className="hdr-spacer" />
-          <div className="hdr-actions">
-            <button
-              className="ctrl-btn hdr-btn"
-              onClick={onOpenSettings}
-              aria-label="Configurações"
-              title="Configurações"
-            >
-              <SettingsIcon size={15} />
-            </button>
-            <button className="ctrl-btn hdr-btn" onClick={onClose} aria-label="Fechar" title="Fechar">
-              <X size={16} />
-            </button>
-          </div>
-        </div>
+      <NotchExpandedHeader
+        ref={(el) => void (layRefs.current[4] = el)}
+        onOpenSettings={onOpenSettings}
+        onClose={onClose}
+      />
 
         {/* aberto: cabeçalho e controles da música */}
         {settings.show_clock && (
@@ -928,7 +894,6 @@ export default function App() {
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </NotchShell>
   );
 }
