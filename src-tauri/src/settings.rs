@@ -10,10 +10,18 @@ use std::sync::Mutex;
 pub const FILE_NAME: &str = "settings.json";
 
 /// Todas as páginas do notch, na ordem padrão (espelho de ALL_PAGES em src/pages.ts).
-pub const ALL_PAGES: [&str; 6] = ["music", "todo", "timer", "water", "shelf", "clipboard"];
+pub const ALL_PAGES: [&str; 7] = [
+    "music",
+    "todo",
+    "timer",
+    "water",
+    "widgets",
+    "shelf",
+    "clipboard",
+];
 pub const CHANGED_EVENT: &str = "settings-changed";
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     /// Esconde o notch quando um app está em tela cheia (jogos, vídeos, apresentações).
@@ -45,6 +53,17 @@ pub struct Settings {
     /// Duração do foco e da pausa do Pomodoro, em minutos.
     pub pomodoro_focus_min: u32,
     pub pomodoro_break_min: u32,
+    /// Os dois widgets da página Widgets (o frontend normaliza a escolha).
+    pub widgets: Vec<String>,
+    /// Cidade do clima, já localizada. Sem cidade, o clima não faz nenhuma chamada externa.
+    pub weather_place: String,
+    pub weather_lat: Option<f64>,
+    pub weather_lon: Option<f64>,
+    /// Fuso IANA do relógio mundial (ex.: "Europe/London").
+    pub world_clock_tz: String,
+    /// Contagem regressiva: nome e data "AAAA-MM-DD" (vazia = próximo Ano Novo).
+    pub countdown_label: String,
+    pub countdown_date: String,
 }
 
 impl Default for Settings {
@@ -63,6 +82,13 @@ impl Default for Settings {
             water_reminder_min: 60,
             pomodoro_focus_min: 25,
             pomodoro_break_min: 5,
+            widgets: vec!["weather".into(), "clock".into()],
+            weather_place: String::new(),
+            weather_lat: None,
+            weather_lon: None,
+            world_clock_tz: "Europe/London".into(),
+            countdown_label: "Ano Novo".into(),
+            countdown_date: String::new(),
         }
     }
 }
@@ -233,13 +259,26 @@ mod tests {
         let s = Settings::default();
         assert_eq!(
             s.pages,
-            ["music", "todo", "timer", "water", "shelf", "clipboard"]
+            [
+                "music",
+                "todo",
+                "timer",
+                "water",
+                "widgets",
+                "shelf",
+                "clipboard"
+            ]
         );
         assert_eq!(
             (s.water_goal_ml, s.water_cup_ml, s.water_reminder_min),
             (2000, 250, 60)
         );
         assert_eq!((s.pomodoro_focus_min, s.pomodoro_break_min), (25, 5));
+        assert_eq!(s.widgets, ["weather", "clock"]);
+        assert!(
+            s.weather_lat.is_none(),
+            "sem cidade, o clima não chama a internet"
+        );
 
         let s = merge(
             &s,
