@@ -10,6 +10,7 @@ import {
   Timer,
   GlassWater,
   ClipboardList,
+  Calculator,
   Inbox,
   ChevronLeft,
   ChevronRight,
@@ -47,6 +48,7 @@ import WaterPage from "./pages/WaterPage";
 import ClipboardPage from "./pages/ClipboardPage";
 import ShelfPage from "./pages/ShelfPage";
 import WidgetsPage from "./pages/WidgetsPage";
+import CalculadoraPage from "./pages/CalculadoraPage";
 import { useWeather } from "./useWeather";
 
 // Ícone de cada página na barra de abas.
@@ -58,6 +60,7 @@ const PAGE_ICONS: Record<PageId, typeof Music> = {
   widgets: LayoutGrid,
   shelf: Inbox,
   clipboard: ClipboardList,
+  calculadora: Calculator,
 };
 const PAGE_TITLES: Record<PageId, string> = {
   music: "Música",
@@ -67,6 +70,7 @@ const PAGE_TITLES: Record<PageId, string> = {
   widgets: "Widgets",
   shelf: "Prateleira",
   clipboard: "Copiados",
+  calculadora: "Calculadora",
 };
 import {
   CLOSED_MEDIA,
@@ -824,6 +828,11 @@ export default function App() {
             {page === "shelf" && (
               <div className="page-body">
                 <ShelfPage api={shelf} />
+              </div>
+            )}
+            {page === "calculadora" && (
+              <div className="page-body">
+                <CalculadoraPage />
               </div>
             )}
             {page === "widgets" && (
