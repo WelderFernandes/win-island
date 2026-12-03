@@ -10,7 +10,7 @@ use std::sync::Mutex;
 pub const FILE_NAME: &str = "settings.json";
 
 /// Todas as páginas do notch, na ordem padrão (espelho de ALL_PAGES em src/pages.ts).
-pub const ALL_PAGES: [&str; 7] = [
+pub const ALL_PAGES: [&str; 8] = [
     "music",
     "todo",
     "timer",
@@ -18,6 +18,7 @@ pub const ALL_PAGES: [&str; 7] = [
     "widgets",
     "shelf",
     "clipboard",
+    "prazos",
 ];
 pub const CHANGED_EVENT: &str = "settings-changed";
 

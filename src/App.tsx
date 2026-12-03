@@ -21,6 +21,7 @@ import {
   Volume1,
   Volume2,
   VolumeX,
+  Scale,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -40,8 +41,9 @@ import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import { useAutoUpdate } from "./useAutoUpdate";
 import { normalizePages, type PageId } from "./pages";
-import { useAgenda, useClipboardHistory, usePomodoro, useShelf, useTodos, useWater } from "./productivity";
+import { useAgenda, useClipboardHistory, usePomodoro, usePrazos, useShelf, useTodos, useWater } from "./productivity";
 import TodoPage from "./pages/TodoPage";
+import PrazosPage from "./pages/PrazosPage";
 import TimerPage from "./pages/TimerPage";
 import WaterPage from "./pages/WaterPage";
 import ClipboardPage from "./pages/ClipboardPage";
@@ -58,6 +60,7 @@ const PAGE_ICONS: Record<PageId, typeof Music> = {
   widgets: LayoutGrid,
   shelf: Inbox,
   clipboard: ClipboardList,
+  prazos: Scale,
 };
 const PAGE_TITLES: Record<PageId, string> = {
   music: "Música",
@@ -67,6 +70,7 @@ const PAGE_TITLES: Record<PageId, string> = {
   widgets: "Widgets",
   shelf: "Prateleira",
   clipboard: "Copiados",
+  prazos: "Prazos",
 };
 import {
   CLOSED_MEDIA,
@@ -220,6 +224,7 @@ export default function App() {
     { goalMl: settings.water_goal_ml, cupMl: settings.water_cup_ml, reminderMin: settings.water_reminder_min },
     notify,
   );
+  const prazos = usePrazos(notify);
   const lw = useMotionValue(notchWide ? 1 : 0);
   // largura do notch com letra, que acompanha a linha atual (animada com mola)
   const lyw = useMotionValue(LYRICS_REST.w);
@@ -824,6 +829,11 @@ export default function App() {
             {page === "shelf" && (
               <div className="page-body">
                 <ShelfPage api={shelf} />
+              </div>
+            )}
+            {page === "prazos" && (
+              <div className="page-body">
+                <PrazosPage api={prazos} />
               </div>
             )}
             {page === "widgets" && (

@@ -19,6 +19,17 @@ import {
 } from "./pomodoro";
 import { addTodo, dayKey, dueTodos, markNotified, pruneOld, removeTodo, toggleTodo, type Todo } from "./todo";
 import { addCup, removeCup, shouldRemindWater, todayWater, type WaterDay } from "./water";
+import {
+  adicionarPrazo,
+  alternarConcluido,
+  atualizarPrazo,
+  marcarAvisados,
+  prazosParaAvisar,
+  removerPrazo,
+  textoAviso,
+  type Prazo,
+  type PrazoInput,
+} from "./prazos";
 
 export type Notify = (text: string, page?: PageId) => void;
 
@@ -58,6 +69,47 @@ export function useTodos(notify: Notify): TodosApi {
     add: useCallback((input: string) => setTodos((list) => addTodo(list, input, new Date())), [setTodos]),
     toggle: useCallback((id: string) => setTodos((list) => toggleTodo(list, id)), [setTodos]),
     remove: useCallback((id: string) => setTodos((list) => removeTodo(list, id)), [setTodos]),
+  };
+}
+
+export interface PrazosApi {
+  prazos: Prazo[];
+  add: (input: PrazoInput) => void;
+  update: (id: string, input: PrazoInput) => void;
+  toggle: (id: string) => void;
+  remove: (id: string) => void;
+}
+
+/**
+ * Prazos salvos no computador. Avisa no notch quando um prazo aberto vence hoje ou amanhã,
+ * no máximo uma vez por prazo por dia. Fica no App (não na página), para avisar com o notch fechado.
+ */
+export function usePrazos(notify: Notify): PrazosApi {
+  const [prazos, setPrazos] = useStoredState<Prazo[]>("prazos", []);
+
+  useEffect(() => {
+    const check = () => {
+      const now = new Date();
+      const due = prazosParaAvisar(prazos, now);
+      if (due.length === 0) return;
+      const text = due.length === 1 ? textoAviso(due[0], now) : `⚠️ ${due.length} prazos vencem hoje ou amanhã`;
+      notify(text, "prazos");
+      setPrazos((list) => marcarAvisados(list, due.map((p) => p.id), now));
+    };
+    check();
+    const id = window.setInterval(check, CHECK_EVERY_MS);
+    return () => window.clearInterval(id);
+  }, [prazos, notify, setPrazos]);
+
+  return {
+    prazos,
+    add: useCallback((input: PrazoInput) => setPrazos((list) => adicionarPrazo(list, input, new Date())), [setPrazos]),
+    update: useCallback(
+      (id: string, input: PrazoInput) => setPrazos((list) => atualizarPrazo(list, id, input)),
+      [setPrazos],
+    ),
+    toggle: useCallback((id: string) => setPrazos((list) => alternarConcluido(list, id)), [setPrazos]),
+    remove: useCallback((id: string) => setPrazos((list) => removerPrazo(list, id)), [setPrazos]),
   };
 }
 
