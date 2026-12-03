@@ -10,6 +10,7 @@ import {
   Timer,
   GlassWater,
   ClipboardList,
+  Scale,
   Inbox,
   ChevronLeft,
   ChevronRight,
@@ -21,7 +22,6 @@ import {
   Volume1,
   Volume2,
   VolumeX,
-  Scale,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -41,12 +41,13 @@ import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import { useAutoUpdate } from "./useAutoUpdate";
 import { normalizePages, type PageId } from "./pages";
-import { useAgenda, useClipboardHistory, usePomodoro, usePrazos, useShelf, useTodos, useWater } from "./productivity";
+import { useAgenda, useClipboardHistory, useHonorarios, usePomodoro, usePrazos, useShelf, useTodos, useWater } from "./productivity";
 import TodoPage from "./pages/TodoPage";
 import PrazosPage from "./pages/PrazosPage";
 import TimerPage from "./pages/TimerPage";
 import WaterPage from "./pages/WaterPage";
 import ClipboardPage from "./pages/ClipboardPage";
+import HonorariosPage from "./pages/HonorariosPage";
 import ShelfPage from "./pages/ShelfPage";
 import WidgetsPage from "./pages/WidgetsPage";
 import { useWeather } from "./useWeather";
@@ -61,6 +62,7 @@ const PAGE_ICONS: Record<PageId, typeof Music> = {
   shelf: Inbox,
   clipboard: ClipboardList,
   prazos: Scale,
+  honorarios: Scale,
 };
 const PAGE_TITLES: Record<PageId, string> = {
   music: "Música",
@@ -71,6 +73,7 @@ const PAGE_TITLES: Record<PageId, string> = {
   shelf: "Prateleira",
   clipboard: "Copiados",
   prazos: "Prazos",
+  honorarios: "Honorários",
 };
 import {
   CLOSED_MEDIA,
@@ -218,6 +221,7 @@ export default function App() {
     notify,
   );
   const clipHistory = useClipboardHistory(settings.clipboard_history);
+  const honorarios = useHonorarios();
   const shelf = useShelf();
   const weather = useWeather(settings.weather_lat, settings.weather_lon);
   const water = useWater(
@@ -834,6 +838,11 @@ export default function App() {
             {page === "prazos" && (
               <div className="page-body">
                 <PrazosPage api={prazos} />
+              </div>
+            )}
+            {page === "honorarios" && (
+              <div className="page-body">
+                <HonorariosPage api={honorarios} />
               </div>
             )}
             {page === "widgets" && (

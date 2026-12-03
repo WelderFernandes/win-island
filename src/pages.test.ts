@@ -39,7 +39,7 @@ describe("movePage", () => {
 
 describe("ALL_PAGES", () => {
   it("tem todas as páginas, e por padrão só a Música aparece", () => {
-    const all = ["music", "todo", "timer", "water", "widgets", "shelf", "clipboard", "prazos"];
+    const all = ["music", "todo", "timer", "water", "widgets", "shelf", "clipboard", "prazos", "honorarios"];
     expect(ALL_PAGES.map((p) => p.id)).toEqual(all);
     expect(DEFAULT_PAGES).toEqual(["music"]);
   });

@@ -1,6 +1,6 @@
 // Páginas do notch expandido: quais existem, quais aparecem e em que ordem.
 
-export type PageId = "music" | "todo" | "timer" | "water" | "widgets" | "shelf" | "clipboard" | "prazos";
+export type PageId = "music" | "todo" | "timer" | "water" | "widgets" | "shelf" | "clipboard" | "prazos" | "honorarios";
 
 export const ALL_PAGES: { id: PageId; title: string }[] = [
   { id: "music", title: "Música" },
@@ -11,6 +11,7 @@ export const ALL_PAGES: { id: PageId; title: string }[] = [
   { id: "shelf", title: "Prateleira" },
   { id: "clipboard", title: "Copiados" },
   { id: "prazos", title: "Prazos" },
+  { id: "honorarios", title: "Honorários" },
 ];
 
 /** Padrão para quem instala: só a Música. As outras existem, mas começam escondidas. */

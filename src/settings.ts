@@ -73,7 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
   art_colors: true,
   clipboard_history: false,
   pages: ["music"],
-  pages_seen: ["music", "todo", "timer", "water", "widgets", "shelf", "clipboard", "prazos"],
+  pages_seen: ["music", "todo", "timer", "water", "widgets", "shelf", "clipboard", "prazos", "honorarios"],
   water_goal_ml: 2000,
   water_cup_ml: 250,
   water_reminder_min: 60,
