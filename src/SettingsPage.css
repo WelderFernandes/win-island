@@ -453,3 +453,10 @@
   border-color: #fff;
   box-shadow: 0 0 0 2px #1c1c1e;
 }
+
+/* ações em linha das listas de widgets e páginas */
+.widgets-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}

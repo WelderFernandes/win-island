@@ -15,8 +15,16 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import UpdatePanel from "./UpdatePanel";
-import { ALL_PAGES, movePage, normalizePages, togglePage, type PageId } from "./pages";
-import { ALL_WIDGETS, TIME_ZONES, geocodeUrl, normalizeWidgets, parseGeocode, type WidgetId } from "./widgets";
+import { ALL_PAGES, DEFAULT_PAGES, movePage, normalizePages, togglePage, type PageId } from "./pages";
+import {
+  ALL_WIDGETS,
+  DEFAULT_WIDGETS,
+  TIME_ZONES,
+  activeWidgets,
+  geocodeUrl,
+  parseGeocode,
+  type WidgetId,
+} from "./widgets";
 import {
   IN_TAURI,
   clampSetting,
@@ -466,15 +474,19 @@ function CalendarField() {
 /** Escolha dos dois widgets, cidade do clima, fuso do relógio e contagem regressiva. */
 function WidgetsEditor() {
   const settings = useSettings();
-  const [left, right] = normalizeWidgets(settings.widgets);
+  const active = activeWidgets(settings.widgets);
+  const slots: (WidgetId | null)[] = [active[0] ?? null, active[1] ?? null];
   const [city, setCity] = useState("");
   const [status, setStatus] = useState<string | null>(null);
 
-  const pick = (slot: 0 | 1, id: WidgetId) => {
-    const other = slot === 0 ? right : left;
+  const save = (widgets: WidgetId[]) => updateSettings({ widgets }).catch(console.error);
+
+  const pick = (slot: 0 | 1, id: WidgetId | null) => {
+    const next = [...slots];
     // escolher no outro lado o widget que já está aqui troca os dois de lugar
-    const pair = slot === 0 ? [id, id === other ? left : other] : [id === other ? right : other, id];
-    updateSettings({ widgets: pair }).catch(console.error);
+    if (id && next[1 - slot] === id) next[1 - slot] = next[slot];
+    next[slot] = id;
+    save(next.filter((w): w is WidgetId => w !== null));
   };
 
   const searchCity = async (e: React.FormEvent) => {
@@ -505,9 +517,10 @@ function WidgetsEditor() {
           </span>
           <select
             className="select"
-            value={slot === 0 ? left : right}
-            onChange={(e) => pick(slot, e.target.value as WidgetId)}
+            value={slots[slot] ?? ""}
+            onChange={(e) => pick(slot, (e.target.value || null) as WidgetId | null)}
           >
+            <option value="">Nenhum</option>
             {ALL_WIDGETS.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.title}
@@ -516,6 +529,25 @@ function WidgetsEditor() {
           </select>
         </label>
       ))}
+
+      <div className="toggle">
+        <span className="text">
+          <span className="title">{active.length === 0 ? "Nenhum widget escolhido" : "Widgets"}</span>
+          <span className="hint">
+            {active.length === 0
+              ? "A página Widgets fica vazia até você escolher um."
+              : "Remova todos ou volte ao padrão de clima e relógio."}
+          </span>
+        </span>
+        <span className="widgets-actions">
+          <button className="small-btn" type="button" onClick={() => save(DEFAULT_WIDGETS.slice() as WidgetId[])}>
+            Restaurar padrão
+          </button>
+          <button className="small-btn" type="button" disabled={active.length === 0} onClick={() => save([])}>
+            Remover todos
+          </button>
+        </span>
+      </div>
 
       <form className="toggle" onSubmit={searchCity}>
         <span className="text">
@@ -629,6 +661,24 @@ function PagesEditor({ pages }: { pages: PageId[] }) {
           </div>
         );
       })}
+      <div className="page-row">
+        <span className="text">
+          <span className="title">{pages.length === 1 ? "Só a Música está ativa" : "Páginas extras"}</span>
+          <span className="hint">
+            {pages.length === 1
+              ? "O notch mostra só a Música. Ative outras páginas acima."
+              : "Remova todas as páginas extras (a Música continua) ou volte ao padrão."}
+          </span>
+        </span>
+        <span className="widgets-actions">
+          <button className="small-btn" type="button" onClick={() => save(DEFAULT_PAGES)}>
+            Restaurar padrão
+          </button>
+          <button className="small-btn" type="button" disabled={pages.length === 1} onClick={() => save(["music"])}>
+            Remover todas
+          </button>
+        </span>
+      </div>
     </>
   );
 }
