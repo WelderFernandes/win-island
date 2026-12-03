@@ -10,6 +10,7 @@ import {
   Timer,
   GlassWater,
   ClipboardList,
+  Scale,
   Inbox,
   ChevronLeft,
   ChevronRight,
@@ -40,11 +41,12 @@ import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import { useAutoUpdate } from "./useAutoUpdate";
 import { normalizePages, type PageId } from "./pages";
-import { useAgenda, useClipboardHistory, usePomodoro, useShelf, useTodos, useWater } from "./productivity";
+import { useAgenda, useClipboardHistory, useHonorarios, usePomodoro, useShelf, useTodos, useWater } from "./productivity";
 import TodoPage from "./pages/TodoPage";
 import TimerPage from "./pages/TimerPage";
 import WaterPage from "./pages/WaterPage";
 import ClipboardPage from "./pages/ClipboardPage";
+import HonorariosPage from "./pages/HonorariosPage";
 import ShelfPage from "./pages/ShelfPage";
 import WidgetsPage from "./pages/WidgetsPage";
 import { useWeather } from "./useWeather";
@@ -58,6 +60,7 @@ const PAGE_ICONS: Record<PageId, typeof Music> = {
   widgets: LayoutGrid,
   shelf: Inbox,
   clipboard: ClipboardList,
+  honorarios: Scale,
 };
 const PAGE_TITLES: Record<PageId, string> = {
   music: "Música",
@@ -67,6 +70,7 @@ const PAGE_TITLES: Record<PageId, string> = {
   widgets: "Widgets",
   shelf: "Prateleira",
   clipboard: "Copiados",
+  honorarios: "Honorários",
 };
 import {
   CLOSED_MEDIA,
@@ -214,6 +218,7 @@ export default function App() {
     notify,
   );
   const clipHistory = useClipboardHistory(settings.clipboard_history);
+  const honorarios = useHonorarios();
   const shelf = useShelf();
   const weather = useWeather(settings.weather_lat, settings.weather_lon);
   const water = useWater(
@@ -824,6 +829,11 @@ export default function App() {
             {page === "shelf" && (
               <div className="page-body">
                 <ShelfPage api={shelf} />
+              </div>
+            )}
+            {page === "honorarios" && (
+              <div className="page-body">
+                <HonorariosPage api={honorarios} />
               </div>
             )}
             {page === "widgets" && (

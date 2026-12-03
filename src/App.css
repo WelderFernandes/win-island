@@ -1138,3 +1138,141 @@ body,
 .agenda-error {
   color: rgba(255, 255, 255, 0.5);
 }
+
+/* honorários */
+.honor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.honor-aviso {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.honor-totais {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.honor-totais strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.honor-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.honor-add input,
+.honor-nota {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  user-select: text;
+}
+
+.honor-add input:nth-child(3) {
+  flex: 0 0 84px;
+}
+
+.honor-add input::placeholder,
+.honor-nota::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.honor-add input:focus,
+.honor-nota:focus {
+  outline: 1px solid var(--accent, rgba(255, 255, 255, 0.5));
+}
+
+.honor-add button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.honor-erro {
+  font-size: 11px;
+  color: #ff8a7a;
+}
+
+.honor-list {
+  list-style: none;
+  max-height: 110px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.honor-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.honor-toggle {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.honor-list li.ativo .honor-toggle {
+  background: var(--accent, #ff6b5a);
+}
+
+.honor-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.honor-nome,
+.honor-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.honor-nome {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.honor-cliente {
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.honor-sub {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+.honor-decorrido {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent, #ff6b5a);
+  font-variant-numeric: tabular-nums;
+}
+
+.honor-remove {
+  flex-shrink: 0;
+}
