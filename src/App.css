@@ -707,6 +707,160 @@ body,
   opacity: 1;
 }
 
+/* prazos */
+.prazos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prazos-aviso {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.prazos-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.prazos-row {
+  display: flex;
+  gap: 6px;
+}
+
+.prazos-row > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.prazos-form input {
+  padding: 5px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  color-scheme: dark;
+  user-select: text;
+}
+
+.prazos-form input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.prazos-form input:focus {
+  outline: 1px solid var(--accent, rgba(255, 255, 255, 0.5));
+}
+
+.prazos-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.prazos-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.prazos-actions button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.prazos-list {
+  list-style: none;
+  max-height: 150px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.prazos-list li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 12px;
+}
+
+.prazos-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.prazos-desc,
+.prazos-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prazos-meta {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.prazos-list li.done .prazos-desc {
+  color: rgba(255, 255, 255, 0.4);
+  text-decoration: line-through;
+}
+
+.prazos-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.prazos-badge.hoje,
+.prazos-badge.atrasado,
+.prazos-badge.data_invalida {
+  background: rgba(255, 69, 58, 0.25);
+  color: #ff8a80;
+}
+
+.prazos-badge.amanha {
+  background: rgba(255, 159, 10, 0.25);
+  color: #ffc56b;
+}
+
+.prazos-badge.concluido {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.prazos-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+}
+
+.prazos-icon:hover {
+  color: #fff;
+}
+
 /* pomodoro */
 .timer {
   display: flex;
