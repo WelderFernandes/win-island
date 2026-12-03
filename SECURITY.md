@@ -17,7 +17,7 @@ Use o reporte privado do GitHub: na aba **Security** do repositório, clique em 
 
 Inclua, se possível:
 
-- versão do win-island e do Windows afetadas;
+- versão do Berê e do Windows afetadas;
 - descrição do problema e do impacto esperado;
 - passos para reproduzir ou prova de conceito;
 - sugestão de correção, se houver.
