@@ -87,7 +87,7 @@ impl Default for Settings {
             lyrics_in_notch: false,
             art_colors: true,
             clipboard_history: false,
-            pages: ALL_PAGES.map(String::from).to_vec(),
+            pages: vec!["music".to_owned()],
             pages_seen: ALL_PAGES.map(String::from).to_vec(),
             water_goal_ml: 2000,
             water_cup_ml: 250,
@@ -278,15 +278,7 @@ mod tests {
         let s = Settings::default();
         assert_eq!(
             s.pages,
-            [
-                "music",
-                "todo",
-                "timer",
-                "water",
-                "widgets",
-                "shelf",
-                "clipboard"
-            ]
+            ["music"]
         );
         assert_eq!(
             (s.water_goal_ml, s.water_cup_ml, s.water_reminder_min),

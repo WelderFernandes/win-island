@@ -12,9 +12,10 @@ export const ALL_PAGES: { id: PageId; title: string }[] = [
   { id: "clipboard", title: "Copiados" },
 ];
 
-export const DEFAULT_PAGES: PageId[] = ALL_PAGES.map((p) => p.id);
+/** Padrão para quem instala: só a Música. As outras existem, mas começam escondidas. */
+export const DEFAULT_PAGES: PageId[] = ["music"];
 
-const KNOWN = new Set<string>(DEFAULT_PAGES);
+const KNOWN = new Set<string>(ALL_PAGES.map((p) => p.id));
 
 /** Lista válida a partir do que veio das configurações: sem repetidas, sem desconhecidas, com música. */
 export function normalizePages(value: unknown): PageId[] {
