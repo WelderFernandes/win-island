@@ -857,6 +857,144 @@ body,
   background: rgba(255, 255, 255, 0.22);
 }
 
+/* assistente */
+.assist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 100%;
+  font-size: 12px;
+  color: #fff;
+}
+
+.assist-disclaimer {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.assist-off {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+  text-align: center;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.assist-log {
+  list-style: none;
+  max-height: 110px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: thin;
+}
+
+.assist-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.assist-msg.user {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.assist-who {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.assist-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.4;
+  max-height: 96px;
+  overflow-y: auto;
+}
+
+.assist-status {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.assist-error {
+  color: #ffb4a8;
+  line-height: 1.4;
+}
+
+.assist-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.assist-chip {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.assist-chip:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.assist-chip:disabled,
+.assist-foot button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.assist-input {
+  width: 100%;
+  resize: none;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  outline: none;
+}
+
+.assist-input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.assist-input:focus {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.assist-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.assist-count {
+  margin-right: auto;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.45);
+  font-variant-numeric: tabular-nums;
+}
+
+.assist-count.over {
+  color: #ffb4a8;
+}
+
 /* copiados */
 .clip-off {
   display: flex;

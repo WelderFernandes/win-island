@@ -11,6 +11,7 @@ import {
   GlassWater,
   ClipboardList,
   Inbox,
+  Scale,
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
@@ -47,6 +48,7 @@ import WaterPage from "./pages/WaterPage";
 import ClipboardPage from "./pages/ClipboardPage";
 import ShelfPage from "./pages/ShelfPage";
 import WidgetsPage from "./pages/WidgetsPage";
+import AssistentePage from "./pages/AssistentePage";
 import { useWeather } from "./useWeather";
 
 // Ícone de cada página na barra de abas.
@@ -58,6 +60,7 @@ const PAGE_ICONS: Record<PageId, typeof Music> = {
   widgets: LayoutGrid,
   shelf: Inbox,
   clipboard: ClipboardList,
+  assistente: Scale,
 };
 const PAGE_TITLES: Record<PageId, string> = {
   music: "Música",
@@ -67,6 +70,7 @@ const PAGE_TITLES: Record<PageId, string> = {
   widgets: "Widgets",
   shelf: "Prateleira",
   clipboard: "Copiados",
+  assistente: "Assistente",
 };
 import {
   CLOSED_MEDIA,
@@ -450,6 +454,9 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (stageRef.current !== "expanded") return;
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      // setas dentro de campo de texto (tarefa, assistente) editam o texto, não trocam de página
+      const target = e.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       const next = pages[pages.indexOf(pageRef.current) + (e.key === "ArrowRight" ? 1 : -1)];
       if (next) goPage(next);
     };
@@ -824,6 +831,11 @@ export default function App() {
             {page === "shelf" && (
               <div className="page-body">
                 <ShelfPage api={shelf} />
+              </div>
+            )}
+            {page === "assistente" && (
+              <div className="page-body">
+                <AssistentePage />
               </div>
             )}
             {page === "widgets" && (

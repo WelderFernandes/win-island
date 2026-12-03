@@ -10,7 +10,7 @@ use std::sync::Mutex;
 pub const FILE_NAME: &str = "settings.json";
 
 /// Todas as páginas do notch, na ordem padrão (espelho de ALL_PAGES em src/pages.ts).
-pub const ALL_PAGES: [&str; 7] = [
+pub const ALL_PAGES: [&str; 8] = [
     "music",
     "todo",
     "timer",
@@ -18,7 +18,11 @@ pub const ALL_PAGES: [&str; 7] = [
     "widgets",
     "shelf",
     "clipboard",
+    "assistente",
 ];
+/// Páginas que nunca entram sozinhas no carrossel: nascem escondidas, e o usuário as mostra
+/// nas configurações quando quiser (mesmo para quem já usa o app).
+pub const OPT_IN_PAGES: [&str; 1] = ["assistente"];
 pub const CHANGED_EVENT: &str = "settings-changed";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -135,7 +139,8 @@ pub fn add_new_pages(settings: &mut Settings) -> bool {
         if settings.pages_seen.iter().any(|p| p == id) {
             continue;
         }
-        if !settings.pages.iter().any(|p| p == id) {
+        let opt_in = OPT_IN_PAGES.contains(&id);
+        if !opt_in && !settings.pages.iter().any(|p| p == id) {
             settings.pages.push(id.to_owned());
         }
         settings.pages_seen.push(id.to_owned());
@@ -257,6 +262,23 @@ mod tests {
         assert!(add_new_pages(&mut s));
         assert_eq!(s.pages.last().map(String::as_str), Some("shelf"));
         assert!(!add_new_pages(&mut s), "só na primeira vez");
+    }
+
+    #[test]
+    fn opt_in_pages_stay_hidden_even_for_existing_users() {
+        // arquivo salvo antes do assistente existir: ele é marcado como visto, mas não entra
+        let mut s: Settings = serde_json::from_str(
+            r#"{ "pages": ["music", "todo"], "pages_seen": ["music", "todo", "timer", "water", "widgets", "shelf", "clipboard"] }"#,
+        )
+        .unwrap();
+        assert!(add_new_pages(&mut s));
+        assert!(!s.pages.iter().any(|p| p == "assistente"));
+        assert!(s.pages_seen.iter().any(|p| p == "assistente"));
+    }
+
+    #[test]
+    fn defaults_keep_assistente_hidden() {
+        assert!(!Settings::default().pages.iter().any(|p| p == "assistente"));
     }
 
     #[test]
