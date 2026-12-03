@@ -11,6 +11,7 @@ import {
   GlassWater,
   ClipboardList,
   Scale,
+  Calculator,
   Inbox,
   ChevronLeft,
   ChevronRight,
@@ -50,6 +51,7 @@ import ClipboardPage from "./pages/ClipboardPage";
 import HonorariosPage from "./pages/HonorariosPage";
 import ShelfPage from "./pages/ShelfPage";
 import WidgetsPage from "./pages/WidgetsPage";
+import CalculadoraPage from "./pages/CalculadoraPage";
 import { useWeather } from "./useWeather";
 
 // Ícone de cada página na barra de abas.
@@ -63,6 +65,7 @@ const PAGE_ICONS: Record<PageId, typeof Music> = {
   clipboard: ClipboardList,
   prazos: Scale,
   honorarios: Scale,
+  calculadora: Calculator,
 };
 const PAGE_TITLES: Record<PageId, string> = {
   music: "Música",
@@ -74,6 +77,7 @@ const PAGE_TITLES: Record<PageId, string> = {
   clipboard: "Copiados",
   prazos: "Prazos",
   honorarios: "Honorários",
+  calculadora: "Calculadora",
 };
 import {
   CLOSED_MEDIA,
@@ -843,6 +847,11 @@ export default function App() {
             {page === "honorarios" && (
               <div className="page-body">
                 <HonorariosPage api={honorarios} />
+              </div>
+            )}
+            {page === "calculadora" && (
+              <div className="page-body">
+                <CalculadoraPage />
               </div>
             )}
             {page === "widgets" && (

@@ -10,7 +10,7 @@ use std::sync::Mutex;
 pub const FILE_NAME: &str = "settings.json";
 
 /// Todas as páginas do notch, na ordem padrão (espelho de ALL_PAGES em src/pages.ts).
-pub const ALL_PAGES: [&str; 9] = [
+pub const ALL_PAGES: [&str; 10] = [
     "music",
     "todo",
     "timer",
@@ -20,6 +20,7 @@ pub const ALL_PAGES: [&str; 9] = [
     "clipboard",
     "prazos",
     "honorarios",
+    "calculadora",
 ];
 pub const CHANGED_EVENT: &str = "settings-changed";
 
@@ -258,7 +259,7 @@ mod tests {
         .unwrap();
         assert!(add_new_pages(&mut s));
         assert!(s.pages.iter().any(|p| p == "shelf"));
-        assert_eq!(s.pages.last().map(String::as_str), Some("honorarios"));
+        assert_eq!(s.pages.last().map(String::as_str), Some("calculadora"));
         assert!(!add_new_pages(&mut s), "só na primeira vez");
     }
 
