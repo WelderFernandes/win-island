@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_WIDGETS,
+  activeWidgets,
   countdownDate,
   daysToFullMoon,
   daysUntil,
@@ -25,6 +26,19 @@ describe("normalizeWidgets", () => {
     expect(normalizeWidgets(["moon", "moon"])).toEqual(["moon", DEFAULT_WIDGETS[0]]);
     expect(normalizeWidgets(["x", "y"])).toEqual(DEFAULT_WIDGETS);
     expect(normalizeWidgets(undefined)).toEqual(DEFAULT_WIDGETS);
+  });
+});
+
+describe("activeWidgets", () => {
+  it("ausente usa o padrão; lista vazia significa nenhum widget", () => {
+    expect(activeWidgets(undefined)).toEqual(DEFAULT_WIDGETS);
+    expect(activeWidgets([])).toEqual([]);
+  });
+
+  it("descarta desconhecidos e repetidos, e mantém no máximo dois", () => {
+    expect(activeWidgets(["moon", "moon", "x"])).toEqual(["moon"]);
+    expect(activeWidgets(["moon"])).toEqual(["moon"]);
+    expect(activeWidgets(["moon", "battery", "today"])).toEqual(["moon", "battery"]);
   });
 });
 

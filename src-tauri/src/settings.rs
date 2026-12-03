@@ -25,7 +25,7 @@ pub const ALL_PAGES: [&str; 11] = [
 ];
 /// Páginas que nunca entram sozinhas no carrossel: nascem escondidas, e o usuário as mostra
 /// nas configurações quando quiser (mesmo para quem já usa o app).
-pub const OPT_IN_PAGES: [&str; 1] = ["assistente"];
+pub const OPT_IN_PAGES: [&str; 4] = ["prazos", "honorarios", "calculadora", "assistente"];
 pub const CHANGED_EVENT: &str = "settings-changed";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -264,7 +264,7 @@ mod tests {
         .unwrap();
         assert!(add_new_pages(&mut s));
         assert!(s.pages.iter().any(|p| p == "shelf"));
-        assert_eq!(s.pages.last().map(String::as_str), Some("calculadora"));
+        assert!(!s.pages.iter().any(|p| p == "prazos"), "páginas jurídicas são opt-in");
         assert!(!add_new_pages(&mut s), "só na primeira vez");
     }
 

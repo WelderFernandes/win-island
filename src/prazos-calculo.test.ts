@@ -45,8 +45,8 @@ describe("calendário", () => {
     expect(f.get("2025-03-04")).toBe("Carnaval (terça-feira)");
   });
 
-  it("não inclui Sexta-feira Santa", () => {
-    expect(feriadosDoAno(2026).get("2026-04-03")).toBeUndefined();
+  it("inclui Sexta-feira Santa (dois dias antes da Páscoa)", () => {
+    expect(feriadosDoAno(2026).get("2026-04-03")).toBe("Sexta-feira Santa");
   });
 
   it("soma dias e identifica o dia da semana", () => {

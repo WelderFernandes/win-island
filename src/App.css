@@ -1696,4 +1696,35 @@ body,
 
 .honor-remove {
   flex-shrink: 0;
+/* um widget ocupa a página toda */
+.widgets.single {
+  grid-template-columns: 1fr;
+}
+
+/* estado vazio da página Widgets */
+.widgets-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.widgets-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.widgets-empty-hint {
+  max-width: 260px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.widgets-empty .widget-cta {
+  margin-top: 8px;
 }

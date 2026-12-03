@@ -29,6 +29,20 @@ export function normalizeWidgets(value: unknown): [WidgetId, WidgetId] {
   return [picked[0], picked[1]];
 }
 
+/**
+ * Widgets ativos, na ordem escolhida (no máximo dois, sem repetir).
+ * Ausente → o padrão; lista vazia de propósito → nenhum widget.
+ */
+export function activeWidgets(value: unknown): WidgetId[] {
+  if (!Array.isArray(value)) return [...DEFAULT_WIDGETS];
+  const picked: WidgetId[] = [];
+  for (const v of value) {
+    if (picked.length === 2) break;
+    if (typeof v === "string" && KNOWN.has(v) && !picked.includes(v as WidgetId)) picked.push(v as WidgetId);
+  }
+  return picked;
+}
+
 // ---- lua ----------------------------------------------------------------------------------
 
 const SYNODIC_DAYS = 29.530588853;

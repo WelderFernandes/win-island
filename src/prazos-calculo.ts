@@ -42,7 +42,7 @@ export interface ResultadoPrazo {
 
 export const MAX_DIAS = 3650;
 
-/** Feriados nacionais fixos. Não inclui Sexta-feira Santa nem feriados estaduais ou municipais. */
+/** Feriados nacionais fixos. Não inclui feriados estaduais ou municipais. */
 export const FERIADOS_FIXOS: { mes: number; dia: number; nome: string }[] = [
   { mes: 1, dia: 1, nome: "Confraternização Universal" },
   { mes: 4, dia: 21, nome: "Tiradentes" },
@@ -118,6 +118,7 @@ export function feriadosDoAno(ano: number): Map<string, string> {
   const pascoa = domingoDePascoa(ano);
   mapa.set(somaDias(pascoa, -48), "Carnaval (segunda-feira)");
   mapa.set(somaDias(pascoa, -47), "Carnaval (terça-feira)");
+  mapa.set(somaDias(pascoa, -2), "Sexta-feira Santa");
   mapa.set(somaDias(pascoa, 60), "Corpus Christi");
   return mapa;
 }
