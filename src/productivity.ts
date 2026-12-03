@@ -19,6 +19,14 @@ import {
 } from "./pomodoro";
 import { addTodo, dayKey, dueTodos, markNotified, pruneOld, removeTodo, toggleTodo, type Todo } from "./todo";
 import { addCup, removeCup, shouldRemindWater, todayWater, type WaterDay } from "./water";
+import {
+  CRONOMETRO_PARADO,
+  criarCaso,
+  novoRegistro,
+  type Caso,
+  type CronometroHonorarios,
+  type Registro,
+} from "./honorarios";
 
 export type Notify = (text: string, page?: PageId) => void;
 
@@ -156,6 +164,92 @@ export function useWater({ goalMl, cupMl, reminderMin }: WaterSettings, notify: 
       setLastAt(Date.now());
     }, [cupMl, setSaved, setLastAt]),
     undo: useCallback(() => setSaved((w) => removeCup(w, cupMl, new Date())), [cupMl, setSaved]),
+  };
+}
+
+export interface HonorariosApi {
+  casos: Caso[];
+  registros: Registro[];
+  cronometro: CronometroHonorarios;
+  /** Cadastra um caso; false se o nome ou o valor da hora forem inválidos. */
+  addCaso: (nome: string, cliente: string, valorHora: string) => boolean;
+  /** Apaga o caso, seus registros e, se estiver rodando, o cronômetro (sem registrar). */
+  removeCaso: (id: string) => void;
+  /**
+   * Inicia o cronômetro do caso. Se outro estiver rodando, ele é pausado antes e o tempo
+   * vai para o registro dele, com a `nota` digitada.
+   */
+  start: (casoId: string, nota: string) => void;
+  /** Pausa e grava o registro do caso que roda (com a nota, se houver). */
+  pause: (nota: string) => void;
+}
+
+/** Casos, registros de horas e o cronômetro ativo, salvos no computador. */
+export function useHonorarios(): HonorariosApi {
+  const [casos, setCasos] = useStoredState<Caso[]>("honorarios-casos", []);
+  const [registros, setRegistros] = useStoredState<Registro[]>("honorarios-registros", []);
+  const [cronometro, setCronometro] = useStoredState<CronometroHonorarios>(
+    "honorarios-cronometro",
+    CRONOMETRO_PARADO,
+  );
+  // leitura síncrona: dois cliques seguidos não podem gravar a mesma sessão duas vezes
+  const cronRef = useRef(cronometro);
+  cronRef.current = cronometro;
+
+  const pause = useCallback(
+    (nota: string) => {
+      const c = cronRef.current;
+      if (c.casoId === null || c.inicioEm === null) return;
+      const now = Date.now();
+      cronRef.current = CRONOMETRO_PARADO;
+      setCronometro(CRONOMETRO_PARADO);
+      const registro = novoRegistro(
+        crypto.randomUUID(),
+        c.casoId,
+        now - c.inicioEm,
+        dayKey(new Date(now)),
+        nota,
+      );
+      if (registro) setRegistros((list) => [...list, registro]);
+    },
+    [setCronometro, setRegistros],
+  );
+
+  return {
+    casos,
+    registros,
+    cronometro,
+    addCaso: useCallback(
+      (nome: string, cliente: string, valorHora: string) => {
+        const caso = criarCaso(crypto.randomUUID(), nome, cliente, valorHora);
+        if (!caso) return false;
+        setCasos((list) => [...list, caso]);
+        return true;
+      },
+      [setCasos],
+    ),
+    removeCaso: useCallback(
+      (id: string) => {
+        if (cronRef.current.casoId === id) {
+          cronRef.current = CRONOMETRO_PARADO;
+          setCronometro(CRONOMETRO_PARADO);
+        }
+        setCasos((list) => list.filter((c) => c.id !== id));
+        setRegistros((list) => list.filter((r) => r.casoId !== id));
+      },
+      [setCasos, setRegistros, setCronometro],
+    ),
+    start: useCallback(
+      (casoId: string, nota: string) => {
+        if (cronRef.current.casoId === casoId) return;
+        if (cronRef.current.casoId !== null) pause(nota);
+        const inicioEm = Date.now();
+        cronRef.current = { casoId, inicioEm };
+        setCronometro({ casoId, inicioEm });
+      },
+      [pause, setCronometro],
+    ),
+    pause,
   };
 }
 
