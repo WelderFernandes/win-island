@@ -123,7 +123,7 @@ export default function SettingsPage() {
   const [active, setActive] = useState<CategoryId>("general");
 
   useEffect(() => {
-    document.title = "win-island — Configurações";
+    document.title = "Berê — Configurações";
     if (IN_TAURI) invoke<boolean>("get_autostart").then(setAutostart).catch(console.error);
   }, []);
 
@@ -154,7 +154,7 @@ export default function SettingsPage() {
         <Group title="Inicialização">
           <Toggle
             title="Iniciar com o Windows"
-            hint="Abre o win-island automaticamente ao entrar no Windows."
+            hint="Abre o Berê automaticamente ao entrar no Windows."
             checked={autostart}
             onChange={toggleAutostart}
           />
@@ -233,7 +233,7 @@ export default function SettingsPage() {
       </>
     ),
     about: (
-      <Group title="win-island">
+      <Group title="Berê">
         <div className="about">
           <p>Notch para Windows, com música, tarefas, widgets e mais.</p>
           <p className="muted">Código aberto sob a licença Apache-2.0.</p>

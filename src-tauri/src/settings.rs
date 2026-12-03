@@ -200,7 +200,7 @@ pub fn open_window(app: &tauri::AppHandle) -> tauri::Result<()> {
         WINDOW_LABEL,
         tauri::WebviewUrl::App("index.html?view=settings".into()),
     )
-    .title("win-island — Configurações")
+    .title("Berê — Configurações")
     .inner_size(720.0, 520.0)
     .resizable(false)
     .maximizable(false)

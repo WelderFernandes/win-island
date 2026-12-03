@@ -203,7 +203,7 @@ pub fn start_selection(app: &tauri::AppHandle) -> Result<(), String> {
         WINDOW_LABEL,
         tauri::WebviewUrl::App("index.html?view=ocr".into()),
     )
-    .title("win-island — Copiar texto")
+    .title("Berê — Copiar texto")
     .decorations(false)
     .transparent(true)
     .always_on_top(true)

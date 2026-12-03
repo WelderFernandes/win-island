@@ -72,7 +72,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     app.manage(AutostartItem(autostart));
 
     let mut tray = TrayIconBuilder::with_id("main")
-        .tooltip("win-island")
+        .tooltip("Berê")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match action_for(event.id().as_ref()) {
