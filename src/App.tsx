@@ -10,6 +10,8 @@ import {
   Timer,
   GlassWater,
   ClipboardList,
+  Scale,
+  Calculator,
   Inbox,
   ChevronLeft,
   ChevronRight,
@@ -40,13 +42,17 @@ import { useLyricIndex, useLyrics } from "./lyrics";
 import { useSettings } from "./settings";
 import { useAutoUpdate } from "./useAutoUpdate";
 import { normalizePages, type PageId } from "./pages";
-import { useAgenda, useClipboardHistory, usePomodoro, useShelf, useTodos, useWater } from "./productivity";
+import { useAgenda, useClipboardHistory, useHonorarios, usePomodoro, usePrazos, useShelf, useTodos, useWater } from "./productivity";
 import TodoPage from "./pages/TodoPage";
+import PrazosPage from "./pages/PrazosPage";
 import TimerPage from "./pages/TimerPage";
 import WaterPage from "./pages/WaterPage";
 import ClipboardPage from "./pages/ClipboardPage";
+import HonorariosPage from "./pages/HonorariosPage";
 import ShelfPage from "./pages/ShelfPage";
 import WidgetsPage from "./pages/WidgetsPage";
+import CalculadoraPage from "./pages/CalculadoraPage";
+import AssistentePage from "./pages/AssistentePage";
 import { useWeather } from "./useWeather";
 
 // Ícone de cada página na barra de abas.
@@ -58,6 +64,10 @@ const PAGE_ICONS: Record<PageId, typeof Music> = {
   widgets: LayoutGrid,
   shelf: Inbox,
   clipboard: ClipboardList,
+  prazos: Scale,
+  honorarios: Scale,
+  calculadora: Calculator,
+  assistente: Scale,
 };
 const PAGE_TITLES: Record<PageId, string> = {
   music: "Música",
@@ -67,6 +77,10 @@ const PAGE_TITLES: Record<PageId, string> = {
   widgets: "Widgets",
   shelf: "Prateleira",
   clipboard: "Copiados",
+  prazos: "Prazos",
+  honorarios: "Honorários",
+  calculadora: "Calculadora",
+  assistente: "Assistente",
 };
 import {
   CLOSED_MEDIA,
@@ -214,12 +228,14 @@ export default function App() {
     notify,
   );
   const clipHistory = useClipboardHistory(settings.clipboard_history);
+  const honorarios = useHonorarios();
   const shelf = useShelf();
   const weather = useWeather(settings.weather_lat, settings.weather_lon);
   const water = useWater(
     { goalMl: settings.water_goal_ml, cupMl: settings.water_cup_ml, reminderMin: settings.water_reminder_min },
     notify,
   );
+  const prazos = usePrazos(notify);
   const lw = useMotionValue(notchWide ? 1 : 0);
   // largura do notch com letra, que acompanha a linha atual (animada com mola)
   const lyw = useMotionValue(LYRICS_REST.w);
@@ -450,6 +466,9 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (stageRef.current !== "expanded") return;
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      // setas dentro de campo de texto (tarefa, assistente) editam o texto, não trocam de página
+      const target = e.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       const next = pages[pages.indexOf(pageRef.current) + (e.key === "ArrowRight" ? 1 : -1)];
       if (next) goPage(next);
     };
@@ -824,6 +843,26 @@ export default function App() {
             {page === "shelf" && (
               <div className="page-body">
                 <ShelfPage api={shelf} />
+              </div>
+            )}
+            {page === "prazos" && (
+              <div className="page-body">
+                <PrazosPage api={prazos} />
+              </div>
+            )}
+            {page === "honorarios" && (
+              <div className="page-body">
+                <HonorariosPage api={honorarios} />
+              </div>
+            )}
+            {page === "calculadora" && (
+              <div className="page-body">
+                <CalculadoraPage />
+              </div>
+            )}
+            {page === "assistente" && (
+              <div className="page-body">
+                <AssistentePage />
               </div>
             )}
             {page === "widgets" && (

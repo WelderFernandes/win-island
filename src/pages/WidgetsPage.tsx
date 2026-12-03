@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { LayoutGrid } from "lucide-react";
 import { useClock } from "../clock";
 import { formatFocus } from "../pomodoro";
 import type { PomodoroApi, TodosApi, WaterApi } from "../productivity";
@@ -7,11 +8,11 @@ import { todayTodos } from "../todo";
 import type { WeatherState } from "../useWeather";
 import { formatLiters } from "../water";
 import {
+  activeWidgets,
   countdownDate,
   daysToFullMoon,
   daysUntil,
   moonPhase,
-  normalizeWidgets,
   timeZoneName,
   weatherInfo,
   worldClock,
@@ -27,14 +28,30 @@ export interface WidgetsProps {
   todos: TodosApi;
 }
 
-/** Dois widgets lado a lado, escolhidos nas configurações. */
+/** Até dois widgets lado a lado, escolhidos nas configurações. */
 export default function WidgetsPage(props: WidgetsProps) {
   const now = useClock(true);
-  const [left, right] = normalizeWidgets(props.settings.widgets);
+  const ids = activeWidgets(props.settings.widgets);
+  if (ids.length === 0) return <WidgetsEmpty />;
   return (
-    <div className="widgets" onClick={(e) => e.stopPropagation()}>
-      <Widget id={left} now={now} {...props} />
-      <Widget id={right} now={now} {...props} />
+    <div className={`widgets${ids.length === 1 ? " single" : ""}`} onClick={(e) => e.stopPropagation()}>
+      {ids.map((id) => (
+        <Widget key={id} id={id} now={now} {...props} />
+      ))}
+    </div>
+  );
+}
+
+/** Nenhum widget escolhido: explica o que fazer e leva às configurações. */
+function WidgetsEmpty() {
+  return (
+    <div className="widgets-empty" onClick={(e) => e.stopPropagation()}>
+      <LayoutGrid size={26} aria-hidden="true" />
+      <span className="widgets-empty-title">Nenhum widget por enquanto</span>
+      <span className="widgets-empty-hint">Escolha até dois widgets para aparecer aqui.</span>
+      <button className="widget-cta" onClick={openSettings}>
+        Abrir configurações
+      </button>
     </div>
   );
 }

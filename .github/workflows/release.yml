@@ -41,7 +41,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: 'win-island ${{ github.ref_name }}'
+          releaseName: 'Berê ${{ github.ref_name }}'
           releaseBody: 'Veja as alterações no [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).'
           # O repositório usa releases imutáveis: depois de publicada, uma release não aceita
           # novos arquivos. Por isso ela nasce como rascunho, recebe instaladores e checksums,

@@ -790,6 +790,7 @@ pub fn run() {
             finish_ocr_selection,
             set_ai_api_key,
             ai_api_key_saved,
+            ai::legal_chat,
             cancel_ocr_selection,
             fetch_calendar_ics
         ])

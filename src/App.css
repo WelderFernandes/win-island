@@ -707,6 +707,160 @@ body,
   opacity: 1;
 }
 
+/* prazos */
+.prazos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prazos-aviso {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.prazos-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.prazos-row {
+  display: flex;
+  gap: 6px;
+}
+
+.prazos-row > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.prazos-form input {
+  padding: 5px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  color-scheme: dark;
+  user-select: text;
+}
+
+.prazos-form input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.prazos-form input:focus {
+  outline: 1px solid var(--accent, rgba(255, 255, 255, 0.5));
+}
+
+.prazos-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.prazos-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.prazos-actions button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.prazos-list {
+  list-style: none;
+  max-height: 150px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.prazos-list li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 12px;
+}
+
+.prazos-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.prazos-desc,
+.prazos-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prazos-meta {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.prazos-list li.done .prazos-desc {
+  color: rgba(255, 255, 255, 0.4);
+  text-decoration: line-through;
+}
+
+.prazos-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.prazos-badge.hoje,
+.prazos-badge.atrasado,
+.prazos-badge.data_invalida {
+  background: rgba(255, 69, 58, 0.25);
+  color: #ff8a80;
+}
+
+.prazos-badge.amanha {
+  background: rgba(255, 159, 10, 0.25);
+  color: #ffc56b;
+}
+
+.prazos-badge.concluido {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.prazos-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+}
+
+.prazos-icon:hover {
+  color: #fff;
+}
+
 /* pomodoro */
 .timer {
   display: flex;
@@ -855,6 +1009,273 @@ body,
 
 .pill-btn:hover {
   background: rgba(255, 255, 255, 0.22);
+}
+
+/* calculadora de prazos: a página tem 108 px de altura; o aviso fica sempre visível no rodapé */
+.calc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding-top: 6px;
+  box-sizing: border-box;
+  color: #fff;
+}
+
+.calc-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.calc-row > * {
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.calc input,
+.calc select {
+  box-sizing: border-box;
+  height: 24px;
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  color-scheme: dark;
+}
+
+.calc input:focus,
+.calc select:focus {
+  outline: none;
+  border-color: rgba(79, 195, 247, 0.6);
+}
+
+.calc-dias {
+  flex: 0 0 56px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-result {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.calc-date {
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.calc-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.calc-erro {
+  font-size: 11.5px;
+  color: #ff8a80;
+}
+
+.calc-tabs {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.calc-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #b3e5fc;
+/* assistente */
+.assist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 100%;
+  font-size: 12px;
+  color: #fff;
+}
+
+.assist-disclaimer {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.assist-off {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+  text-align: center;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.assist-log {
+  list-style: none;
+  max-height: 110px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: thin;
+}
+
+.assist-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.assist-msg.user {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.assist-who {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.assist-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.4;
+  max-height: 96px;
+  overflow-y: auto;
+}
+
+.assist-status {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.assist-error {
+  color: #ffb4a8;
+  line-height: 1.4;
+}
+
+.assist-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.assist-chip {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.calc-link:hover {
+  text-decoration: underline;
+}
+
+.calc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.calc-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.calc-panel p {
+  margin: 2px 0;
+}
+
+.calc-panel ul {
+  margin: 2px 0;
+  padding-left: 14px;
+}
+
+.calc-label {
+  margin-top: 4px !important;
+  color: rgba(255, 255, 255, 0.45) !important;
+  font-size: 10.5px;
+}
+
+.calc-aviso {
+  margin: auto 0 0;
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.45);
+.assist-chip:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.assist-chip:disabled,
+.assist-foot button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.assist-input {
+  width: 100%;
+  resize: none;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  outline: none;
+}
+
+.assist-input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.assist-input:focus {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.assist-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.assist-count {
+  margin-right: auto;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.45);
+  font-variant-numeric: tabular-nums;
+}
+
+.assist-count.over {
+  color: #ffb4a8;
 }
 
 /* copiados */
@@ -1137,4 +1558,173 @@ body,
 
 .agenda-error {
   color: rgba(255, 255, 255, 0.5);
+}
+
+/* honorários */
+.honor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.honor-aviso {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.honor-totais {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.honor-totais strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.honor-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.honor-add input,
+.honor-nota {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  user-select: text;
+}
+
+.honor-add input:nth-child(3) {
+  flex: 0 0 84px;
+}
+
+.honor-add input::placeholder,
+.honor-nota::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.honor-add input:focus,
+.honor-nota:focus {
+  outline: 1px solid var(--accent, rgba(255, 255, 255, 0.5));
+}
+
+.honor-add button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.honor-erro {
+  font-size: 11px;
+  color: #ff8a7a;
+}
+
+.honor-list {
+  list-style: none;
+  max-height: 110px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.honor-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.honor-toggle {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.honor-list li.ativo .honor-toggle {
+  background: var(--accent, #ff6b5a);
+}
+
+.honor-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.honor-nome,
+.honor-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.honor-nome {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.honor-cliente {
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.honor-sub {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+.honor-decorrido {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent, #ff6b5a);
+  font-variant-numeric: tabular-nums;
+}
+
+.honor-remove {
+  flex-shrink: 0;
+/* um widget ocupa a página toda */
+.widgets.single {
+  grid-template-columns: 1fr;
+}
+
+/* estado vazio da página Widgets */
+.widgets-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.widgets-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.widgets-empty-hint {
+  max-width: 260px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.widgets-empty .widget-cta {
+  margin-top: 8px;
 }

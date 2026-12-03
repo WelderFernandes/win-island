@@ -1,6 +1,6 @@
 // Páginas do notch expandido: quais existem, quais aparecem e em que ordem.
 
-export type PageId = "music" | "todo" | "timer" | "water" | "widgets" | "shelf" | "clipboard";
+export type PageId = "music" | "todo" | "timer" | "water" | "widgets" | "shelf" | "clipboard" | "prazos" | "honorarios" | "calculadora" | "assistente";
 
 export const ALL_PAGES: { id: PageId; title: string }[] = [
   { id: "music", title: "Música" },
@@ -10,11 +10,16 @@ export const ALL_PAGES: { id: PageId; title: string }[] = [
   { id: "widgets", title: "Widgets" },
   { id: "shelf", title: "Prateleira" },
   { id: "clipboard", title: "Copiados" },
+  { id: "prazos", title: "Prazos" },
+  { id: "honorarios", title: "Honorários" },
+  { id: "calculadora", title: "Calculadora" },
+  { id: "assistente", title: "Assistente" },
 ];
 
-export const DEFAULT_PAGES: PageId[] = ALL_PAGES.map((p) => p.id);
+/** Padrão para quem instala: só a Música. As outras existem, mas começam escondidas. */
+export const DEFAULT_PAGES: PageId[] = ["music"];
 
-const KNOWN = new Set<string>(DEFAULT_PAGES);
+const KNOWN = new Set<string>(ALL_PAGES.map((p) => p.id));
 
 /** Lista válida a partir do que veio das configurações: sem repetidas, sem desconhecidas, com música. */
 export function normalizePages(value: unknown): PageId[] {

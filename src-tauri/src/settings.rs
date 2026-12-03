@@ -10,7 +10,7 @@ use std::sync::Mutex;
 pub const FILE_NAME: &str = "settings.json";
 
 /// Todas as páginas do notch, na ordem padrão (espelho de ALL_PAGES em src/pages.ts).
-pub const ALL_PAGES: [&str; 7] = [
+pub const ALL_PAGES: [&str; 11] = [
     "music",
     "todo",
     "timer",
@@ -18,7 +18,14 @@ pub const ALL_PAGES: [&str; 7] = [
     "widgets",
     "shelf",
     "clipboard",
+    "prazos",
+    "honorarios",
+    "calculadora",
+    "assistente",
 ];
+/// Páginas que nunca entram sozinhas no carrossel: nascem escondidas, e o usuário as mostra
+/// nas configurações quando quiser (mesmo para quem já usa o app).
+pub const OPT_IN_PAGES: [&str; 4] = ["prazos", "honorarios", "calculadora", "assistente"];
 pub const CHANGED_EVENT: &str = "settings-changed";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -87,7 +94,7 @@ impl Default for Settings {
             lyrics_in_notch: false,
             art_colors: true,
             clipboard_history: false,
-            pages: ALL_PAGES.map(String::from).to_vec(),
+            pages: vec!["music".to_owned()],
             pages_seen: ALL_PAGES.map(String::from).to_vec(),
             water_goal_ml: 2000,
             water_cup_ml: 250,
@@ -135,7 +142,8 @@ pub fn add_new_pages(settings: &mut Settings) -> bool {
         if settings.pages_seen.iter().any(|p| p == id) {
             continue;
         }
-        if !settings.pages.iter().any(|p| p == id) {
+        let opt_in = OPT_IN_PAGES.contains(&id);
+        if !opt_in && !settings.pages.iter().any(|p| p == id) {
             settings.pages.push(id.to_owned());
         }
         settings.pages_seen.push(id.to_owned());
@@ -200,7 +208,7 @@ pub fn open_window(app: &tauri::AppHandle) -> tauri::Result<()> {
         WINDOW_LABEL,
         tauri::WebviewUrl::App("index.html?view=settings".into()),
     )
-    .title("win-island — Configurações")
+    .title("Berê — Configurações")
     .inner_size(720.0, 520.0)
     .resizable(false)
     .maximizable(false)
@@ -255,8 +263,26 @@ mod tests {
         )
         .unwrap();
         assert!(add_new_pages(&mut s));
-        assert_eq!(s.pages.last().map(String::as_str), Some("shelf"));
+        assert!(s.pages.iter().any(|p| p == "shelf"));
+        assert!(!s.pages.iter().any(|p| p == "prazos"), "páginas jurídicas são opt-in");
         assert!(!add_new_pages(&mut s), "só na primeira vez");
+    }
+
+    #[test]
+    fn opt_in_pages_stay_hidden_even_for_existing_users() {
+        // arquivo salvo antes do assistente existir: ele é marcado como visto, mas não entra
+        let mut s: Settings = serde_json::from_str(
+            r#"{ "pages": ["music", "todo"], "pages_seen": ["music", "todo", "timer", "water", "widgets", "shelf", "clipboard"] }"#,
+        )
+        .unwrap();
+        assert!(add_new_pages(&mut s));
+        assert!(!s.pages.iter().any(|p| p == "assistente"));
+        assert!(s.pages_seen.iter().any(|p| p == "assistente"));
+    }
+
+    #[test]
+    fn defaults_keep_assistente_hidden() {
+        assert!(!Settings::default().pages.iter().any(|p| p == "assistente"));
     }
 
     #[test]
@@ -278,15 +304,7 @@ mod tests {
         let s = Settings::default();
         assert_eq!(
             s.pages,
-            [
-                "music",
-                "todo",
-                "timer",
-                "water",
-                "widgets",
-                "shelf",
-                "clipboard"
-            ]
+            ["music"]
         );
         assert_eq!(
             (s.water_goal_ml, s.water_cup_ml, s.water_reminder_min),

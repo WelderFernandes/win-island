@@ -1,4 +1,4 @@
-# win-island 🏝️
+# Berê 🏝️
 
 [![CI](https://github.com/WelderFernandes/win-island/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/WelderFernandes/win-island/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/WelderFernandes/win-island?sort=semver)](https://github.com/WelderFernandes/win-island/releases/latest)

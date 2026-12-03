@@ -20,7 +20,7 @@ body:
     attributes:
       label: Passos para reproduzir
       placeholder: |
-        1. Abra o win-island
+        1. Abra o Berê
         2. Toque uma música no Spotify
         3. ...
     validations:
@@ -34,7 +34,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Versão do win-island
+      label: Versão do Berê
       placeholder: v0.1.0
     validations:
       required: true
