@@ -159,7 +159,9 @@ pub struct ChatTurn {
 /// começar e terminar com o usuário, e nenhuma mensagem pode passar do limite de texto.
 pub fn build_chat_request(turns: &[ChatTurn]) -> Result<Value, String> {
     if turns.is_empty() || turns.len() > MAX_CHAT_TURNS {
-        return Err(format!("a conversa precisa ter de 1 a {MAX_CHAT_TURNS} mensagens"));
+        return Err(format!(
+            "a conversa precisa ter de 1 a {MAX_CHAT_TURNS} mensagens"
+        ));
     }
     for (i, turn) in turns.iter().enumerate() {
         let expected = if i % 2 == 0 { "user" } else { "assistant" };
@@ -194,8 +196,8 @@ pub fn build_chat_request(turns: &[ChatTurn]) -> Result<Value, String> {
 #[tauri::command]
 pub async fn legal_chat(turns: Vec<ChatTurn>) -> Result<String, String> {
     let body = build_chat_request(&turns)?;
-    let key = crate::secret::read(crate::secret::AI_KEY_TARGET)
-        .ok_or_else(|| NO_KEY_ERROR.to_owned())?;
+    let key =
+        crate::secret::read(crate::secret::AI_KEY_TARGET).ok_or_else(|| NO_KEY_ERROR.to_owned())?;
     send(&body, &key).await
 }
 
@@ -214,7 +216,10 @@ mod tests {
     fn chat_envia_o_historico_sem_alterar_o_texto() {
         let turns = vec![
             turn("user", "O que é prescrição?"),
-            turn("assistant", "Perda do direito de ação pelo decurso do tempo."),
+            turn(
+                "assistant",
+                "Perda do direito de ação pelo decurso do tempo.",
+            ),
             turn("user", "E decadência?"),
         ];
         let body = build_chat_request(&turns).unwrap();
@@ -251,9 +256,7 @@ mod tests {
         // dois usuários seguidos
         assert!(build_chat_request(&[turn("user", "a"), turn("user", "b")]).is_err());
         // termina na resposta do assistente
-        assert!(
-            build_chat_request(&[turn("user", "a"), turn("assistant", "b")]).is_err()
-        );
+        assert!(build_chat_request(&[turn("user", "a"), turn("assistant", "b")]).is_err());
         // papel desconhecido
         assert!(build_chat_request(&[turn("system", "a")]).is_err());
     }

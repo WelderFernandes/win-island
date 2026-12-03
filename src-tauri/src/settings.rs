@@ -264,7 +264,10 @@ mod tests {
         .unwrap();
         assert!(add_new_pages(&mut s));
         assert!(s.pages.iter().any(|p| p == "shelf"));
-        assert!(!s.pages.iter().any(|p| p == "prazos"), "páginas jurídicas são opt-in");
+        assert!(
+            !s.pages.iter().any(|p| p == "prazos"),
+            "páginas jurídicas são opt-in"
+        );
         assert!(!add_new_pages(&mut s), "só na primeira vez");
     }
 
@@ -302,10 +305,7 @@ mod tests {
     #[test]
     fn productivity_defaults_and_updates() {
         let s = Settings::default();
-        assert_eq!(
-            s.pages,
-            ["music"]
-        );
+        assert_eq!(s.pages, ["music"]);
         assert_eq!(
             (s.water_goal_ml, s.water_cup_ml, s.water_reminder_min),
             (2000, 250, 60)
